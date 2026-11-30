@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-label="Engine events go through five kinds of Binding, meet once per frame in one scheduler, and reach app components through the hooks.">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.m{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono","D2Coding",monospace}
+
+.bg{fill:#F3F5F4} .ink{fill:#1C2730} .mu{fill:#5F6E7A} .ac{fill:#0E7C6B} .dr{fill:#B3541E} .gh{fill:#8A979F} .pt{fill:#FFFFFF}
+.box{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+.box-app{fill:#F3F5F4;stroke:#1C2730;stroke-width:1.2}
+.band{fill:rgba(14,124,107,0.12);stroke:#0E7C6B;stroke-width:1.4}
+.grp{fill:none;stroke:#0E7C6B;stroke-width:1.2;stroke-dasharray:6 4}
+.ar{stroke:#5F6E7A;stroke-width:1.4;fill:none} .ar-ac{stroke:#0E7C6B;stroke-width:1.6;fill:none}
+.mk{fill:#5F6E7A} .mka{fill:#0E7C6B}
+.q{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+.q-in{fill:rgba(14,124,107,0.12);stroke:#0E7C6B;stroke-width:1.4}
+.q-out{fill:rgba(179,84,30,0.08);stroke:#B3541E;stroke-width:1.2;stroke-dasharray:5 4}
+.ax{stroke:#5F6E7A;stroke-width:1.2;fill:none}
+.c-fld{fill:#0E7C6B} .c-out{fill:#FFFFFF;stroke:#B3541E;stroke-width:1.2;stroke-dasharray:4 3} .c-gone{fill:none;stroke:#8A979F;stroke-width:1.2;stroke-dasharray:4 3} .c-nil{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+@media (prefers-color-scheme: dark){
+.bg{fill:#12181D} .ink{fill:#E4EAEE} .mu{fill:#97A5AF} .ac{fill:#35C9B0} .dr{fill:#E08A5A} .gh{fill:#6B7A85} .pt{fill:#12181D}
+.box{fill:#1A2229;stroke:#34414B;stroke-width:1.2}
+.box-app{fill:#12181D;stroke:#E4EAEE;stroke-width:1.2}
+.band{fill:rgba(53,201,176,0.14);stroke:#35C9B0;stroke-width:1.4}
+.grp{fill:none;stroke:#35C9B0;stroke-width:1.2;stroke-dasharray:6 4}
+.ar{stroke:#97A5AF;stroke-width:1.4;fill:none} .ar-ac{stroke:#35C9B0;stroke-width:1.6;fill:none}
+.mk{fill:#97A5AF} .mka{fill:#35C9B0}
+.q{fill:#1A2229;stroke:#34414B;stroke-width:1.2}
+.q-in{fill:rgba(53,201,176,0.14);stroke:#35C9B0;stroke-width:1.4}
+.q-out{fill:rgba(224,138,90,0.12);stroke:#E08A5A;stroke-width:1.2;stroke-dasharray:5 4}
+.ax{stroke:#97A5AF;stroke-width:1.2;fill:none}
+.c-fld{fill:#35C9B0} .c-out{fill:#1A2229;stroke:#E08A5A;stroke-width:1.2;stroke-dasharray:4 3} .c-gone{fill:none;stroke:#6B7A85;stroke-width:1.2;stroke-dasharray:4 3} .c-nil{fill:#1A2229;stroke:#34414B;stroke-width:1.2}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker>
+</defs>
+<rect x="0" y="0" width="960" height="420" rx="10" class="bg"/>
+<text x="86" y="32" font-size="14" font-weight="600" class="ink" text-anchor="middle">Engine</text>
+<text x="298" y="32" font-size="14" font-weight="600" class="ink" text-anchor="middle">Binding</text>
+<text x="298" y="50" font-size="12" class="mu" text-anchor="middle">one per key</text>
+<text x="466" y="32" font-size="14" font-weight="600" class="ink" text-anchor="middle">Scheduler</text>
+<text x="466" y="50" font-size="12" class="mu" text-anchor="middle">once per frame</text>
+<text x="641" y="32" font-size="14" font-weight="600" class="ink" text-anchor="middle">Hook</text>
+<text x="864" y="32" font-size="14" font-weight="600" class="ink" text-anchor="middle">App</text>
+<text x="864" y="50" font-size="12" class="mu" text-anchor="middle">examples</text>
+<rect x="184" y="252" width="576" height="148" rx="8" class="grp"/>
+<text x="194" y="270" font-size="11.5" font-weight="600" class="ac m">react-cornerstone3d/tools</text>
+<rect x="20" y="72" width="132" height="316" rx="8" class="box"/>
+<text x="86" y="226" font-size="14" font-weight="600" class="ink" text-anchor="middle">Cornerstone3D</text>
+<text x="86" y="246" font-size="12" class="mu" text-anchor="middle">fires events</text>
+<rect x="438" y="66" width="56" height="328" rx="10" class="band"/>
+<line x1="152" y1="96" x2="193" y2="96" class="ar" marker-end="url(#a)"/>
+<rect x="196" y="72" width="204" height="48" rx="6" class="box"/>
+<text x="210" y="92" font-size="13.5" font-weight="600" class="ink">Viewport</text>
+<text x="210" y="110" font-size="11.5" class="mu m">viewportId</text>
+<line x1="400" y1="96" x2="435" y2="96" class="ar-ac" marker-end="url(#aa)"/>
+<line x1="494" y1="96" x2="531" y2="96" class="ar-ac" marker-end="url(#aa)"/>
+<rect x="534" y="72" width="214" height="48" rx="6" class="box"/>
+<text x="548" y="101" font-size="13" font-weight="600" class="ink m">useViewportState</text>
+<line x1="748" y1="96" x2="785" y2="96" class="ar" marker-end="url(#a)"/>
+<rect x="788" y="72" width="152" height="48" rx="6" class="box-app"/>
+<text x="802" y="101" font-size="13" class="ink">slider · W/L</text>
+<line x1="152" y1="156" x2="193" y2="156" class="ar" marker-end="url(#a)"/>
+<rect x="196" y="132" width="204" height="48" rx="6" class="box"/>
+<text x="210" y="152" font-size="13.5" font-weight="600" class="ink">Image</text>
+<text x="210" y="170" font-size="11.5" class="mu m">imageId</text>
+<line x1="400" y1="156" x2="435" y2="156" class="ar-ac" marker-end="url(#aa)"/>
+<line x1="494" y1="156" x2="531" y2="156" class="ar-ac" marker-end="url(#aa)"/>
+<rect x="534" y="132" width="214" height="48" rx="6" class="box"/>
+<text x="548" y="161" font-size="13" font-weight="600" class="ink m">useImageLoadState(s)</text>
+<line x1="748" y1="156" x2="785" y2="156" class="ar" marker-end="url(#a)"/>
+<rect x="788" y="132" width="152" height="48" rx="6" class="box-app"/>
+<text x="802" y="161" font-size="13" class="ink">load track</text>
+<line x1="152" y1="216" x2="193" y2="216" class="ar" marker-end="url(#a)"/>
+<rect x="196" y="192" width="204" height="48" rx="6" class="box"/>
+<text x="210" y="212" font-size="13.5" font-weight="600" class="ink">Cache</text>
+<text x="210" y="230" font-size="11.5" class="mu m">no key</text>
+<line x1="400" y1="216" x2="435" y2="216" class="ar-ac" marker-end="url(#aa)"/>
+<line x1="494" y1="216" x2="531" y2="216" class="ar-ac" marker-end="url(#aa)"/>
+<rect x="534" y="192" width="214" height="48" rx="6" class="box"/>
+<text x="548" y="221" font-size="13" font-weight="600" class="ink m">useCacheState</text>
+<line x1="748" y1="216" x2="785" y2="216" class="ar" marker-end="url(#a)"/>
+<rect x="788" y="192" width="152" height="48" rx="6" class="box-app"/>
+<text x="802" y="221" font-size="13" class="ink">memory gauge</text>
+<line x1="152" y1="304" x2="193" y2="304" class="ar" marker-end="url(#a)"/>
+<rect x="196" y="280" width="204" height="48" rx="6" class="box"/>
+<text x="210" y="300" font-size="13.5" font-weight="600" class="ink">Active tool</text>
+<text x="210" y="318" font-size="11.5" class="mu m">viewportId</text>
+<line x1="400" y1="304" x2="435" y2="304" class="ar-ac" marker-end="url(#aa)"/>
+<line x1="494" y1="304" x2="531" y2="304" class="ar-ac" marker-end="url(#aa)"/>
+<rect x="534" y="280" width="214" height="48" rx="6" class="box"/>
+<text x="548" y="309" font-size="13" font-weight="600" class="ink m">useActiveTool</text>
+<line x1="748" y1="304" x2="785" y2="304" class="ar" marker-end="url(#a)"/>
+<rect x="788" y="280" width="152" height="48" rx="6" class="box-app"/>
+<text x="802" y="309" font-size="13" class="ink">toolbar</text>
+<line x1="152" y1="364" x2="193" y2="364" class="ar" marker-end="url(#a)"/>
+<rect x="196" y="340" width="204" height="48" rx="6" class="box"/>
+<text x="210" y="360" font-size="13.5" font-weight="600" class="ink">Annotations</text>
+<text x="210" y="378" font-size="11.5" class="mu m">viewportId + toolName</text>
+<line x1="400" y1="364" x2="435" y2="364" class="ar-ac" marker-end="url(#aa)"/>
+<line x1="494" y1="364" x2="531" y2="364" class="ar-ac" marker-end="url(#aa)"/>
+<rect x="534" y="340" width="214" height="48" rx="6" class="box"/>
+<text x="548" y="369" font-size="13" font-weight="600" class="ink m">useAnnotations</text>
+<line x1="748" y1="364" x2="785" y2="364" class="ar" marker-end="url(#a)"/>
+<rect x="788" y="340" width="152" height="48" rx="6" class="box-app"/>
+<text x="802" y="369" font-size="13" class="ink">measurements</text>
+</svg>

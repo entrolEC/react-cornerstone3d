@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 368" width="960" height="368" role="img" aria-label="getter와 이벤트가 둘 다 있는 오른쪽 위만 필드가 돼요. 이미지 로드 실패는 이벤트만 있지만 예외로 필드가 됐어요.">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.m{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono","D2Coding",monospace}
+
+.bg{fill:#F3F5F4} .ink{fill:#1C2730} .mu{fill:#5F6E7A} .ac{fill:#0E7C6B} .dr{fill:#B3541E} .gh{fill:#8A979F} .pt{fill:#FFFFFF}
+.box{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+.box-app{fill:#F3F5F4;stroke:#1C2730;stroke-width:1.2}
+.band{fill:rgba(14,124,107,0.12);stroke:#0E7C6B;stroke-width:1.4}
+.grp{fill:none;stroke:#0E7C6B;stroke-width:1.2;stroke-dasharray:6 4}
+.ar{stroke:#5F6E7A;stroke-width:1.4;fill:none} .ar-ac{stroke:#0E7C6B;stroke-width:1.6;fill:none}
+.mk{fill:#5F6E7A} .mka{fill:#0E7C6B}
+.q{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+.q-in{fill:rgba(14,124,107,0.12);stroke:#0E7C6B;stroke-width:1.4}
+.q-out{fill:rgba(179,84,30,0.08);stroke:#B3541E;stroke-width:1.2;stroke-dasharray:5 4}
+.ax{stroke:#5F6E7A;stroke-width:1.2;fill:none}
+.c-fld{fill:#0E7C6B} .c-out{fill:#FFFFFF;stroke:#B3541E;stroke-width:1.2;stroke-dasharray:4 3} .c-gone{fill:none;stroke:#8A979F;stroke-width:1.2;stroke-dasharray:4 3} .c-nil{fill:#FFFFFF;stroke:#C5CED4;stroke-width:1.2}
+@media (prefers-color-scheme: dark){
+.bg{fill:#12181D} .ink{fill:#E4EAEE} .mu{fill:#97A5AF} .ac{fill:#35C9B0} .dr{fill:#E08A5A} .gh{fill:#6B7A85} .pt{fill:#12181D}
+.box{fill:#1A2229;stroke:#34414B;stroke-width:1.2}
+.box-app{fill:#12181D;stroke:#E4EAEE;stroke-width:1.2}
+.band{fill:rgba(53,201,176,0.14);stroke:#35C9B0;stroke-width:1.4}
+.grp{fill:none;stroke:#35C9B0;stroke-width:1.2;stroke-dasharray:6 4}
+.ar{stroke:#97A5AF;stroke-width:1.4;fill:none} .ar-ac{stroke:#35C9B0;stroke-width:1.6;fill:none}
+.mk{fill:#97A5AF} .mka{fill:#35C9B0}
+.q{fill:#1A2229;stroke:#34414B;stroke-width:1.2}
+.q-in{fill:rgba(53,201,176,0.14);stroke:#35C9B0;stroke-width:1.4}
+.q-out{fill:rgba(224,138,90,0.12);stroke:#E08A5A;stroke-width:1.2;stroke-dasharray:5 4}
+.ax{stroke:#97A5AF;stroke-width:1.2;fill:none}
+.c-fld{fill:#35C9B0} .c-out{fill:#1A2229;stroke:#E08A5A;stroke-width:1.2;stroke-dasharray:4 3} .c-gone{fill:none;stroke:#6B7A85;stroke-width:1.2;stroke-dasharray:4 3} .c-nil{fill:#1A2229;stroke:#34414B;stroke-width:1.2}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker>
+</defs>
+<rect x="0" y="0" width="960" height="368" rx="10" class="bg"/>
+<rect x="128" y="20" width="372" height="184" rx="0" class="q"/>
+<rect x="500" y="20" width="440" height="184" rx="0" class="q-in"/>
+<rect x="128" y="204" width="372" height="118" rx="0" class="q"/>
+<rect x="500" y="204" width="440" height="118" rx="0" class="q-out"/>
+<line x1="128" y1="322" x2="950" y2="322" class="ax" marker-end="url(#a)"/>
+<line x1="128" y1="322" x2="128" y2="10" class="ax" marker-end="url(#a)"/>
+<text x="314" y="350" font-size="14" font-weight="600" class="mu" text-anchor="middle">getter 없음</text>
+<text x="720" y="350" font-size="14" font-weight="600" class="mu" text-anchor="middle">getter 있음</text>
+<text x="112" y="108" font-size="14" font-weight="600" class="mu" text-anchor="end">이벤트</text>
+<text x="112" y="126" font-size="14" font-weight="600" class="mu" text-anchor="end">있음</text>
+<text x="112" y="259" font-size="14" font-weight="600" class="mu" text-anchor="end">이벤트</text>
+<text x="112" y="277" font-size="14" font-weight="600" class="mu" text-anchor="end">없음</text>
+<text x="518" y="50" font-size="15" font-weight="600" class="ac">필드가 돼요</text>
+<text x="518" y="70" font-size="12" class="mu">getter로 읽고, 이벤트가 오면 다시 읽어요</text>
+<rect x="518" y="84" width="106" height="28" rx="14" class="c-fld"/>
+<text x="571" y="103" font-size="13" font-weight="600" class="pt" text-anchor="middle">슬라이스 위치</text>
+<rect x="632" y="84" width="47" height="28" rx="14" class="c-fld"/>
+<text x="655.5" y="103" font-size="13" font-weight="600" class="pt" text-anchor="middle">W/L</text>
+<rect x="687" y="84" width="64" height="28" rx="14" class="c-fld"/>
+<text x="719" y="103" font-size="13" font-weight="600" class="pt" text-anchor="middle">카메라</text>
+<rect x="759" y="84" width="93" height="28" rx="14" class="c-fld"/>
+<text x="805.5" y="103" font-size="13" font-weight="600" class="pt" text-anchor="middle">현재 이미지</text>
+<rect x="518" y="120" width="81" height="28" rx="14" class="c-fld"/>
+<text x="558.5" y="139" font-size="13" font-weight="600" class="pt" text-anchor="middle">로드 완료</text>
+<rect x="607" y="120" width="93" height="28" rx="14" class="c-fld"/>
+<text x="653.5" y="139" font-size="13" font-weight="600" class="pt" text-anchor="middle">캐시 바이트</text>
+<rect x="708" y="120" width="68" height="28" rx="14" class="c-fld"/>
+<text x="742" y="139" font-size="13" font-weight="600" class="pt" text-anchor="middle">활성 툴</text>
+<rect x="784" y="120" width="64" height="28" rx="14" class="c-fld"/>
+<text x="816" y="139" font-size="13" font-weight="600" class="pt" text-anchor="middle">측정값</text>
+<rect x="518" y="156" width="81" height="28" rx="14" class="c-fld"/>
+<text x="558.5" y="175" font-size="13" font-weight="600" class="pt" text-anchor="middle">로드 실패</text>
+<text x="146" y="50" font-size="15" font-weight="600" class="ink">앱이 직접 들어요</text>
+<text x="146" y="70" font-size="12" class="mu">getter가 없어서 따로 기억해야 해요</text>
+<rect x="146" y="84" width="122" height="28" rx="14" class="c-out"/>
+<text x="207" y="103" font-size="13" class="dr" text-anchor="middle">볼륨 로딩 진행률</text>
+<rect x="146" y="156" width="81" height="28" rx="14" class="c-gone"/>
+<text x="186.5" y="175" font-size="13" class="gh" text-anchor="middle" text-decoration="line-through">로드 실패</text>
+<line x1="233" y1="170" x2="514" y2="170" class="ar-ac" marker-end="url(#aa)"/>
+<text x="372.5" y="163" font-size="12" font-weight="600" class="ac" text-anchor="middle">예외</text>
+<text x="518" y="234" font-size="15" font-weight="600" class="dr">앱이 직접 읽어요</text>
+<text x="518" y="254" font-size="12" class="mu">이벤트가 없어서 값이 낡을 수 있어요</text>
+<rect x="518" y="268" width="68" height="28" rx="14" class="c-out"/>
+<text x="552" y="287" font-size="13" class="dr" text-anchor="middle">로딩 중</text>
+<rect x="594" y="268" width="93" height="28" rx="14" class="c-out"/>
+<text x="640.5" y="287" font-size="13" class="dr" text-anchor="middle">캐시 최대치</text>
+<rect x="695" y="268" width="93" height="28" rx="14" class="c-out"/>
+<text x="741.5" y="287" font-size="13" class="dr" text-anchor="middle">이미지 품질</text>
+<text x="146" y="234" font-size="15" font-weight="600" class="mu">둘 다 없어요</text>
+<rect x="146" y="268" width="93" height="28" rx="14" class="c-nil"/>
+<text x="192.5" y="287" font-size="13" class="mu" text-anchor="middle">이미지 개수</text>
+</svg>
