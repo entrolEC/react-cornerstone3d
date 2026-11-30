@@ -295,9 +295,9 @@ What is missing is **a layer that makes a new object only when the value really 
 
 ### Binding map
 
-How many kinds of Binding there are, which hook reads which, and where the app joins them, on one page (as of 0.6.0).
+How engine events reach each hook through its Binding, on one page (as of 0.6.0). Every lane passes through one scheduler.
 
-![Binding map: hooks read the viewport, image and cache Bindings of the root entry and the active-tool and annotation Bindings of the /tools entry; app components call the hooks and do the joining. Every Binding shares one rAF scheduler.](./docs/images/binding-map.en.svg)
+![Binding map: engine events go through five kinds of Binding (viewport, image, cache, active tool, annotations), meet once per frame in one scheduler, and reach app components through the hooks.](./docs/images/binding-map.en.svg)
 
 - **An event only says "read again".** Values are always read back from the engine through its getters.
 - **One Binding per key.** Ten widgets reading one viewport share one subscription. When no widget reads it, the Binding goes away.
@@ -340,9 +340,9 @@ A value becomes a Snapshot field only when the engine has both **a getter that r
 - **With only a getter**, nobody hears the change. The Snapshot quietly goes stale.
 - **With only an event**, the library would have to remember state the engine does not hold. The two could drift apart.
 
-![What becomes a field: a quadrant by whether the engine has a getter and an event. Only the top right, with both, is a Snapshot field. An image load failure has only an event but became the 'failed' field by exception.](./docs/images/fields.en.svg)
+![What becomes a field: only the top right, with both a getter and an event, becomes a field. An image load failure has only an event but became a field by exception.](./docs/images/fields.en.svg)
 
-The horizontal axis is the getter, the vertical axis the event. **Only the filled green pills in the top right** are fields the hooks return; the dashed pills elsewhere are not.
+Only the top right becomes a field the hooks return. The actual field names, getters and events are in the table below.
 
 **Why is a load failure the exception?** When a load fails, the cache deletes the entry, so no getter can tell it from an image never requested. But after a failure, the only things the engine can say about that image are "a retry succeeded" and "it failed again", and the Binding hears both. So remembering it cannot drift from the engine. A failure that happened before the hook mounted was heard by no one, so it reads `'absent'` ([ADR 0009](./docs/adr/0009-a-heard-failure-is-a-field.md)).
 
