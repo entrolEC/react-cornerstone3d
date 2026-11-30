@@ -295,45 +295,15 @@ What is missing is **a layer that makes a new object only when the value really 
 
 ### Binding map
 
-Which engine events each Binding listens to, and which hook reads each Binding, on one page (as of 0.6.0).
+How many kinds of Binding there are, which hook reads which, and where the app joins them, on one page (as of 0.6.0).
 
-```mermaid
-flowchart LR
-  subgraph ENG["Cornerstone3D (Engine)"]
-    E1["viewport.element<br/>CAMERA_MODIFIED · VOI_MODIFIED<br/>PRE_STACK_NEW_IMAGE · STACK_NEW_IMAGE<br/>VOLUME_VIEWPORT_NEW_VOLUME<br/>+ enable/disable"]
-    E3["eventTarget · cache<br/>IMAGE_CACHE_IMAGE_ADDED<br/>IMAGE_CACHE_IMAGE_REMOVED<br/>IMAGE_LOAD_FAILED"]
-    E4["eventTarget · tools<br/>TOOL_MODE_CHANGED · TOOL_ACTIVATED<br/>TOOLGROUP_VIEWPORT_ADDED · _REMOVED<br/>+ enable/disable"]
-    E5["eventTarget · annotations<br/>ANNOTATION_ADDED · _MODIFIED<br/>_COMPLETED · _REMOVED<br/>lock · visibility · selection changes<br/>+ new stack or volume, enable/disable"]
-  end
-
-  subgraph LIB["react-cornerstone3d"]
-    B1["Viewport Binding<br/>one per viewportId"]
-    B2["Image Binding<br/>one per imageId<br/>through one dispatcher"]
-    B3["Cache Binding<br/>no key · one per module"]
-    B4["Active tool Binding<br/>one per viewportId"]
-    B5["Annotation Binding<br/>one per<br/>(viewportId, toolName)"]
-  end
-
-  subgraph RE["React hooks"]
-    H1["useViewportState"]
-    H2["useImageLoadState<br/>useImageLoadStates"]
-    H3["useCacheState"]
-    H4["useActiveTool<br/>/tools"]
-    H5["useAnnotations<br/>refreshAnnotations()<br/>/tools"]
-  end
-
-  E1 --> B1 --> H1
-  E3 --> B2 -->|1 or N| H2
-  E3 --> B3 --> H3
-  E4 --> B4 --> H4
-  E5 --> B5 --> H5
-```
+![Binding map: hooks read the viewport, image and cache Bindings of the root entry and the active-tool and annotation Bindings of the /tools entry; app components call the hooks and do the joining. Every Binding shares one rAF scheduler.](./docs/images/binding-map.en.svg)
 
 - **An event only says "read again".** Values are always read back from the engine through its getters.
 - **One Binding per key.** Ten widgets reading one viewport share one subscription. When no widget reads it, the Binding goes away.
 - **The library never joins Bindings.** Joining a viewport's `imageIds` with load states is the app's job, as the [per-slice load track](#per-slice-load-track) example shows.
 
-*Enable/disable* is `ELEMENT_ENABLED` · `ELEMENT_DISABLED`, fired when a viewport is enabled or disabled. Image Bindings go through a dispatcher, so a 1,000-image stack still costs three listeners ([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). The tools hooks live in a separate entry, so an app that uses only core never loads the tools package ([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)).
+Image Bindings go through a dispatcher, so a 1,000-image stack still costs three listeners ([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). The tools hooks live in a separate entry, so an app that uses only core never loads the tools package ([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)). The engine events each Binding listens to are in the per-field table under [What becomes a field?](#what-becomes-a-field)
 
 ### From one event to the screen
 
@@ -370,10 +340,9 @@ A value becomes a Snapshot field only when the engine has both **a getter that r
 - **With only a getter**, nobody hears the change. The Snapshot quietly goes stale.
 - **With only an event**, the library would have to remember state the engine does not hold. The two could drift apart.
 
-|  | **Has a getter** | **No getter** |
-|---|---|---|
-| **Has an event** | ✅ **Becomes a field**<br/>Viewport: `kind` `camera` `voiRange` `sliceIndex` `numberOfSlices` `currentImageId` `imageIds`<br/>Image: `'loaded'` `'absent'`<br/>Cache: `imageBytes`<br/>Tools: the active tool's name<br/>Annotations: `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | **The app listens itself**<br/>`IMAGE_LOAD_ERROR`<br/>Volume load progress (`IMAGE_VOLUME_MODIFIED`)<br/><br/>↗ **Exception**: an image load failure became the `'failed'` field |
-| **No event** | **The app calls the getter itself**<br/>Loading · image quality · cache maximum and free space · load cancellation · `getAllVolumeIds` · an annotation's `highlighted` `invalidated` | **Neither**<br/>Image and volume counts |
+![What becomes a field: a quadrant by whether the engine has a getter and an event. Only the top right, with both, is a Snapshot field. An image load failure has only an event but became the 'failed' field by exception.](./docs/images/fields.en.svg)
+
+The horizontal axis is the getter, the vertical axis the event. **Only the filled green pills in the top right** are fields the hooks return; the dashed pills elsewhere are not.
 
 **Why is a load failure the exception?** When a load fails, the cache deletes the entry, so no getter can tell it from an image never requested. But after a failure, the only things the engine can say about that image are "a retry succeeded" and "it failed again", and the Binding hears both. So remembering it cannot drift from the engine. A failure that happened before the hook mounted was heard by no one, so it reads `'absent'` ([ADR 0009](./docs/adr/0009-a-heard-failure-is-a-field.md)).
 
@@ -389,6 +358,8 @@ A value becomes a Snapshot field only when the engine has both **a getter that r
 | `useCacheState()` | `imageBytes` | `cache.getCacheSize()` (images only; volumes are not in it) | `IMAGE_CACHE_IMAGE_ADDED` · `IMAGE_CACHE_IMAGE_REMOVED` |
 | `useActiveTool(viewportId)` | The active tool's name | `ToolGroupManager.getToolGroupForViewport(id)?.getActivePrimaryMouseButtonTool()` | `TOOL_MODE_CHANGED` · `TOOL_ACTIVATED` · `TOOLGROUP_VIEWPORT_ADDED` · `TOOLGROUP_VIEWPORT_REMOVED`, enable/disable |
 | `useAnnotations(viewportId, toolName?)` | `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | `getAllAnnotations()`, narrowed to the viewport's frame of reference. Lock, visibility and selection come from their own modules | `ANNOTATION_ADDED` · `_MODIFIED` · `_COMPLETED` · `_REMOVED` · `_LOCK_CHANGE` · `_VISIBILITY_CHANGE` · `_SELECTION_CHANGE`, the viewport's `PRE_STACK_NEW_IMAGE` · `VOLUME_VIEWPORT_NEW_VOLUME` · `CAMERA_MODIFIED` · `VIEWPORT_NEW_IMAGE_SET`, enable/disable |
+
+*Enable/disable* is `ELEMENT_ENABLED` · `ELEMENT_DISABLED`, fired when a viewport is enabled or disabled.
 
 </details>
 

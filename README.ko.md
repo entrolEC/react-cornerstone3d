@@ -295,45 +295,15 @@ React는 매번 "바뀌었다"고 보고 다시 렌더해요. 다시 렌더하�
 
 ### Binding 지도
 
-엔진의 어떤 이벤트를 어떤 Binding이 듣고, 어떤 훅이 그 Binding을 읽는지 한 장에 담았어요(0.6.0 기준).
+Binding이 몇 종류인지, 어떤 훅이 어떤 Binding을 읽는지, 앱은 어디서 합치는지 한 장에 담았어요(0.6.0 기준).
 
-```mermaid
-flowchart LR
-  subgraph ENG["Cornerstone3D (Engine)"]
-    E1["viewport.element<br/>CAMERA_MODIFIED · VOI_MODIFIED<br/>PRE_STACK_NEW_IMAGE · STACK_NEW_IMAGE<br/>VOLUME_VIEWPORT_NEW_VOLUME<br/>+ 켜짐·꺼짐"]
-    E3["eventTarget · 캐시<br/>IMAGE_CACHE_IMAGE_ADDED<br/>IMAGE_CACHE_IMAGE_REMOVED<br/>IMAGE_LOAD_FAILED"]
-    E4["eventTarget · tools<br/>TOOL_MODE_CHANGED · TOOL_ACTIVATED<br/>TOOLGROUP_VIEWPORT_ADDED · _REMOVED<br/>+ 켜짐·꺼짐"]
-    E5["eventTarget · 어노테이션<br/>ANNOTATION_ADDED · _MODIFIED<br/>_COMPLETED · _REMOVED<br/>잠금 · 표시 · 선택 변경<br/>+ 새 스택·볼륨, 켜짐·꺼짐"]
-  end
-
-  subgraph LIB["react-cornerstone3d"]
-    B1["뷰포트 Binding<br/>viewportId마다 하나"]
-    B2["이미지 Binding<br/>imageId마다 하나<br/>디스패처 하나를 거쳐요"]
-    B3["캐시 Binding<br/>키 없음 · 모듈에 하나"]
-    B4["활성 툴 Binding<br/>viewportId마다 하나"]
-    B5["어노테이션 Binding<br/>(viewportId, toolName)<br/>조합마다 하나"]
-  end
-
-  subgraph RE["React 훅"]
-    H1["useViewportState"]
-    H2["useImageLoadState<br/>useImageLoadStates"]
-    H3["useCacheState"]
-    H4["useActiveTool<br/>/tools"]
-    H5["useAnnotations<br/>refreshAnnotations()<br/>/tools"]
-  end
-
-  E1 --> B1 --> H1
-  E3 --> B2 -->|1개 · N개| H2
-  E3 --> B3 --> H3
-  E4 --> B4 --> H4
-  E5 --> B5 --> H5
-```
+![Binding 지도: 루트 엔트리의 뷰포트·이미지·캐시 Binding과 /tools 엔트리의 활성 툴·어노테이션 Binding을 훅이 읽고, 앱 컴포넌트가 훅을 불러 합쳐요. 모든 Binding은 rAF 스케줄러 하나를 함께 써요.](./docs/images/binding-map.ko.svg)
 
 - **이벤트는 "다시 읽어"라는 신호일 뿐이에요.** 값은 늘 getter로 엔진에서 다시 읽어요.
 - **키 하나에 Binding 하나예요.** 같은 뷰포트를 읽는 위젯이 열 개여도 구독은 하나예요. 읽는 위젯이 없으면 Binding도 사라져요.
 - **라이브러리는 Binding끼리 합치지 않아요.** 뷰포트의 `imageIds`와 로드 상태를 합치는 건 앱이 해요. [로드 상태 트랙](#슬라이스별-로드-상태-트랙) 예시가 그 모습이에요.
 
-*켜짐·꺼짐*은 뷰포트가 켜지고 꺼질 때 오는 `ELEMENT_ENABLED` · `ELEMENT_DISABLED`예요. 이미지 Binding은 이미지가 1,000장이어도 리스너 3개만 쓰도록 디스패처를 거쳐요([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). tools 훅은 별도 진입점에 있어서, core만 쓰는 앱은 tools 패키지를 불러오지 않아요([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)).
+이미지 Binding은 이미지가 1,000장이어도 리스너 3개만 쓰도록 디스패처를 거쳐요([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). tools 훅은 별도 진입점에 있어서, core만 쓰는 앱은 tools 패키지를 불러오지 않아요([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)). 각 Binding이 듣는 엔진 이벤트는 [무엇이 필드가 되나요?](#무엇이-필드가-되나요)의 필드별 표에 있어요.
 
 ### 이벤트 하나가 화면에 닿기까지
 
@@ -370,10 +340,9 @@ sequenceDiagram
 - **getter만 있으면** 값이 바뀌어도 아무도 몰라요. Snapshot이 조용히 낡아요.
 - **이벤트만 있으면** 라이브러리가 엔진에 없는 상태를 따로 기억해야 해요. 엔진과 어긋날 수 있어요.
 
-|  | **getter 있음** | **getter 없음** |
-|---|---|---|
-| **이벤트 있음** | ✅ **필드가 돼요**<br/>뷰포트: `kind` `camera` `voiRange` `sliceIndex` `numberOfSlices` `currentImageId` `imageIds`<br/>이미지: `'loaded'` `'absent'`<br/>캐시: `imageBytes`<br/>툴: 활성 툴 이름<br/>어노테이션: `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | **앱이 이벤트를 직접 들어요**<br/>`IMAGE_LOAD_ERROR`<br/>볼륨 로딩 진행률(`IMAGE_VOLUME_MODIFIED`)<br/><br/>↗ **예외**: 이미지 로드 실패는 `'failed'`로 필드가 됐어요 |
-| **이벤트 없음** | **앱이 getter를 직접 불러요**<br/>로딩 중 · 이미지 품질 · 캐시 최대치와 여유 공간 · 로드 취소 · `getAllVolumeIds` · 어노테이션의 `highlighted` `invalidated` | **둘 다 없어요**<br/>이미지 · 볼륨 개수 |
+![무엇이 필드가 되나요: getter 유무와 이벤트 유무로 나눈 사분면. 둘 다 있는 오른쪽 위만 Snapshot 필드예요. 이미지 로드 실패는 이벤트만 있지만 예외로 'failed' 필드가 됐어요.](./docs/images/fields.ko.svg)
+
+가로축은 getter, 세로축은 이벤트예요. **오른쪽 위 칸의 채워진 초록 알약**만 훅이 돌려주는 필드이고, 나머지 칸의 점선 알약은 필드가 아니에요.
 
 **로드 실패는 왜 예외인가요?** 로드에 실패하면 캐시가 항목을 지워요. 그래서 요청한 적 없는 이미지와 구분할 getter가 없어요. 그런데 실패한 뒤 엔진이 그 이미지에 대해 할 수 있는 말은 "재시도 성공"과 "또 실패"뿐이고, 둘 다 Binding이 들어요. 그래서 기억해 둬도 엔진과 어긋나지 않아요. 단, 훅이 마운트되기 전에 난 실패는 아무도 듣지 못했으니 `'absent'`로 읽혀요([ADR 0009](./docs/adr/0009-a-heard-failure-is-a-field.md)).
 
@@ -389,6 +358,8 @@ sequenceDiagram
 | `useCacheState()` | `imageBytes` | `cache.getCacheSize()`(이미지만 세요. 볼륨은 들어 있지 않아요) | `IMAGE_CACHE_IMAGE_ADDED` · `IMAGE_CACHE_IMAGE_REMOVED` |
 | `useActiveTool(viewportId)` | 활성 툴 이름 | `ToolGroupManager.getToolGroupForViewport(id)?.getActivePrimaryMouseButtonTool()` | `TOOL_MODE_CHANGED` · `TOOL_ACTIVATED` · `TOOLGROUP_VIEWPORT_ADDED` · `TOOLGROUP_VIEWPORT_REMOVED`, 켜짐·꺼짐 |
 | `useAnnotations(viewportId, toolName?)` | `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | `getAllAnnotations()`를 뷰포트의 기준 좌표계(Frame of Reference)로 좁혀요. 잠금·표시·선택은 각 모듈에서 읽어요 | `ANNOTATION_ADDED` · `_MODIFIED` · `_COMPLETED` · `_REMOVED` · `_LOCK_CHANGE` · `_VISIBILITY_CHANGE` · `_SELECTION_CHANGE`, 뷰포트의 `PRE_STACK_NEW_IMAGE` · `VOLUME_VIEWPORT_NEW_VOLUME` · `CAMERA_MODIFIED` · `VIEWPORT_NEW_IMAGE_SET`, 켜짐·꺼짐 |
+
+*켜짐·꺼짐*은 뷰포트가 켜지고 꺼질 때 오는 `ELEMENT_ENABLED` · `ELEMENT_DISABLED`예요.
 
 </details>
 
