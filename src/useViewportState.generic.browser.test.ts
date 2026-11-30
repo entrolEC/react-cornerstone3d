@@ -6,6 +6,7 @@ import {
   imageLoader,
   init as csInit,
   metaData,
+  version as cs3dVersion,
   volumeLoader,
 } from '@cornerstonejs/core';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
@@ -82,20 +83,25 @@ test('Generic Viewport (PLANAR_NEXT): a Stack reads as kind "stack" with Slice P
   expect(result.current?.currentImageId).toBe(viewport.getCurrentImageId());
   expect(result.current?.currentImageId).toBe('smoke:0');
 
-  // VOI has a getter and an event on PlanarViewport, but only the new-model
-  // write fires the event: the legacy setProperties path ends in
-  // setDataPresentationState, which renders and fires nothing, so the getter
-  // moves and no element event says so (CS3D 5.10.7). ADR 0007 rule 1 is
-  // about the Engine's pair, not our subscription: the hook cannot hear a
-  // silent write. Pin the fact so a CS3D fix shows up here
-  // (upstream: cornerstonejs/cornerstone3D#2977).
+  // VOI has a getter and an event on PlanarViewport. Before CS3D 5.19.8 only
+  // the new-model write fired the event: the legacy setProperties path ended
+  // in setDataPresentationState, which renders and fires nothing, so the
+  // getter moved and no element event said so (upstream:
+  // cornerstonejs/cornerstone3D#2977). 5.19.8 fires VOI_MODIFIED from it too
+  // (cornerstonejs/cornerstone3D#3032), and the hook follows with no change
+  // of ours. Pin both sides: CI runs the 5.1.1 floor and the newest 5.x.
+  const [major, minor, patch] = cs3dVersion.split('.').map((n) => Number.parseInt(n, 10));
+  const legacyVoiFires = major > 5 || (major === 5 && (minor > 19 || (minor === 19 && patch >= 8)));
   let voiEvents = 0;
   const countVoi = () => voiEvents++;
   viewport.element.addEventListener(Enums.Events.VOI_MODIFIED, countVoi);
   viewport.setProperties({ voiRange: { lower: 10, upper: 20 } });
   expect(viewport.getProperties().voiRange).toEqual({ lower: 10, upper: 20 });
-  expect(voiEvents).toBe(0);
+  expect(voiEvents).toBe(legacyVoiFires ? 1 : 0);
   viewport.element.removeEventListener(Enums.Events.VOI_MODIFIED, countVoi);
+  if (legacyVoiFires) {
+    await waitFor(() => expect(result.current?.voiRange).toEqual({ lower: 10, upper: 20 }));
+  }
 
   // The new-model write fires VOI_MODIFIED; the hook follows it.
   (viewport as unknown as Types.IGenericViewport).setDisplaySetPresentation({

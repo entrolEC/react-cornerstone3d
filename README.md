@@ -367,7 +367,7 @@ Only the top right becomes a field the hooks return. The actual field names, get
 
 Even with a getter and an event, a few paths change a value without firing the event. Until the next event, the hook shows the previous value.
 
-- **Window/level on a Generic Viewport**: `setProperties({ voiRange })` fires no event, and Cornerstone3D's `WindowLevelTool` writes through it. When you write VOI from your own code, use `setDisplaySetPresentation({ voiRange })` ([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)).
+- **Window/level on a Generic Viewport, before Cornerstone3D 5.19.8**: `setProperties({ voiRange })` fires no event, and Cornerstone3D's `WindowLevelTool` writes through it. 5.19.8 and later fire `VOI_MODIFIED` there, so updating fixes it ([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)). On an older version, write VOI from your own code with `setDisplaySetPresentation({ voiRange })`.
 - **Annotation manager methods**: `restoreAnnotations` and the manager's own `addAnnotation` · `removeAnnotation` fire no event. Call `refreshAnnotations()` once after them.
 - **Destroying a ToolGroup**: `destroyToolGroup` fires no event. Call `toolGroup.removeViewports(...)` first.
 - **Progressive loading**: `setPartialImage` lowers the cache size silently, so `imageBytes` can read slightly high until the next cache event.

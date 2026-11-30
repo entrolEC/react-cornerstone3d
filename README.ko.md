@@ -367,7 +367,7 @@ sequenceDiagram
 
 getter와 이벤트가 다 있어도, 이벤트 없이 값을 바꾸는 길이 몇 개 있어요. 이때 훅은 다음 이벤트가 올 때까지 이전 값을 보여 줘요.
 
-- **Generic Viewport의 W/L**: `setProperties({ voiRange })`는 이벤트를 내지 않아요. Cornerstone3D의 `WindowLevelTool`도 이 길로 써요. 코드에서 직접 쓸 때는 `setDisplaySetPresentation({ voiRange })`를 쓰세요([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)).
+- **Generic Viewport의 W/L (Cornerstone3D 5.19.8 미만)**: `setProperties({ voiRange })`는 이벤트를 내지 않아요. Cornerstone3D의 `WindowLevelTool`도 이 길로 써요. 5.19.8부터는 이벤트가 나와서, 버전을 올리면 해결돼요([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)). 그 전 버전에서 코드로 직접 쓸 때는 `setDisplaySetPresentation({ voiRange })`를 쓰세요.
 - **어노테이션 매니저 메서드**: `restoreAnnotations`, 매니저의 `addAnnotation` · `removeAnnotation`은 이벤트를 내지 않아요. 쓴 뒤에 `refreshAnnotations()`를 한 번 불러 주세요.
 - **ToolGroup 삭제**: `destroyToolGroup`은 이벤트를 내지 않아요. 먼저 `toolGroup.removeViewports(...)`를 불러 주세요.
 - **점진적 로딩**: `setPartialImage`가 캐시 크기를 조용히 줄여요. `imageBytes`가 다음 캐시 이벤트까지 조금 크게 보일 수 있어요.
