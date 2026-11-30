@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- README rewritten, in English and Korean, for a first-time reader: the problem and the fix in one table at the top, then getting started, what each hook reads, four examples and four rules. How it works — the Binding map, the frame scheduler, what becomes a field — follows after. The full API reference, requirements and limitations moved to `docs/api.md`.
+
 ## [0.6.0] - 2026-10-18
 
 ### Added

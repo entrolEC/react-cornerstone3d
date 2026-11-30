@@ -2,138 +2,81 @@
 
 [English](./README.md) · [![CI](https://github.com/entrolEC/react-cornerstone3d/actions/workflows/ci.yml/badge.svg)](https://github.com/entrolEC/react-cornerstone3d/actions/workflows/ci.yml) · **[라이브 데모 →](https://entrolec.github.io/react-cornerstone3d/)**
 
-[Cornerstone3D](https://www.cornerstonejs.org/)의 살아있는 엔진 상태를 React 컴포넌트에 노출하는 React 바인딩 — `useSyncExternalStore` 기반, tearing 없음.
+Cornerstone3D 뷰어의 슬라이스 번호나 W/L 같은 값을 React 화면에 바로 보여 주는 훅이에요.
+
+Cornerstone3D는 값이 바뀌어도 React 화면을 다시 그려 주지 않아요. 그래서 슬라이더 하나를 만들 때도 이벤트를 듣고 값을 옮겨 담는 코드를 24줄씩 직접 짜요. 이 코드는 이런 데서 자주 틀려요.
+
+| 직접 짜면 | react-cornerstone3d를 쓰면 |
+|---|---|
+| 슬라이더가 영상보다 먼저 뜨면 끝까지 비어 있어요 | 영상이 열리면 채워져요 |
+| 검사를 닫아도 이전 슬라이스 번호가 남아요 | 검사를 닫으면 함께 비워져요 |
+| 같은 값을 보여 주는 곳끼리 숫자가 달라요 | 어디서 읽어도 같은 숫자예요 |
+| W/L을 드래그하면 초당 수십 번 다시 그려요 | 화면을 그릴 때 한 번만 다시 그려요 |
+
+```tsx
+// 이벤트를 듣는 코드도, 값을 옮겨 담는 코드도 없어요
+function SliceIndicator() {
+  const slice = useViewportState('ct-axial', (s) => s.sliceIndex);
+  return slice === undefined ? null : <span>{slice + 1}</span>;
+}
+```
+
+`npm install react-cornerstone3d` · [라이브 데모](https://entrolec.github.io/react-cornerstone3d/)에서 직접 짠 24줄과 나란히 비교해 볼 수 있어요.
+
+**더 알고 싶다면**
+
+- [바로 써 보고 싶어요](#시작하기)
+- [어떤 값을 읽을 수 있나요?](#읽을-수-있는-상태)
+- [직접 짜면 왜 틀릴까요?](#직접-짜면-왜-틀릴까요)
+- [`useSyncExternalStore`로는 왜 안 되나요?](#구독해서-읽으면-무한-렌더에-빠져요)
+- [훅은 안에서 어떻게 동작하나요?](#훅은-어떻게-동작하나요)
+- ['로딩 중' 상태는 왜 없을까요?](#무엇이-필드가-되나요)
+
+---
+
+## 시작하기
 
 ```bash
 npm install react-cornerstone3d
+
+# 툴·어노테이션 훅을 쓸 때만 설치해요. core와 같은 버전으로 맞춰 주세요
+npm install @cornerstonejs/tools
 ```
 
-```tsx
-import { useViewportState } from 'react-cornerstone3d';
+- React 18 이상, `@cornerstonejs/core` 5.1.1 이상의 5.x에서 동작해요. ESM 전용이에요.
+- 런타임 의존성은 0개예요. gzip 기준 3.0 kB이고, `/tools`까지 쓰면 4.2 kB예요.
+- 실제 의료영상 뷰어 제품에서 쓰고 있어요.
 
-function SliceIndicator() {
-  const index = useViewportState('ct-axial', (s) => s.sliceIndex); // Stack·Volume 공통
-  if (index === undefined) return null; // 뷰포트가 아직 enable 전이거나 슬라이스가 없음 — 정상 상태이며, 뭘 보여줄지는 앱의 몫
-  return <span>slice {index + 1}</span>;
-}
-```
+엔진은 지금처럼 앱이 만들어요. 훅에 `viewportId`만 넘기면 Cornerstone3D에서 그 뷰포트를 찾아 읽어요. Provider로 감쌀 필요가 없어서, 기존 앱을 고치지 않고 붙일 수 있어요.
 
-[**데모 보기 →**](https://entrolec.github.io/react-cornerstone3d/) — 진짜 CT 스택 위에서 같은 슬라이스 슬라이더를 두 방식으로 배선해 나란히 돌립니다. 직접 배선한 쪽에 남아 있는 마운트 순서 버그도 그대로 보입니다 — 위젯이 먼저 생기고 검사가 나중에 열리면 손잡이가 왼쪽 끝에서 움직이지 않습니다.
+## 읽을 수 있는 상태
 
-이 훅 한 줄이, 오늘날 모든 Cornerstone3D + React 앱이 위젯마다 작성하는 24줄의 `useEffect` + `addEventListener` + `setState` 배선을 대체합니다. 데모는 양쪽 줄 수를 실제로 돌고 있는 파일에서 세므로, 숫자가 코드와 어긋날 수 없습니다.
+| 훅 | 무엇을 읽나요 | 돌려주는 값 |
+|---|---|---|
+| `useViewportState(viewportId, selector?)` | 뷰포트의 슬라이스 위치, W/L, 카메라, 현재 이미지 | `ViewportState`. 뷰포트가 없으면 `undefined` |
+| `useImageLoadState(imageId)`<br/>`useImageLoadStates(imageIds)` | 이미지가 캐시에 있는지, 로드에 실패했는지 | `'loaded'` · `'failed'` · `'absent'`, 또는 그 배열 |
+| `useCacheState()` | 캐시가 쥐고 있는 이미지 바이트 | `{ imageBytes }` |
+| `useActiveTool(viewportId)` | 기본 마우스 버튼에 켜진 툴 | 툴 이름. 없으면 `undefined` |
+| `useAnnotations(viewportId, toolName?)` | 뷰포트에 그려진 측정·어노테이션 목록 | 어노테이션 배열. 뷰포트가 없으면 `undefined` |
 
-실제 의료영상 뷰어 제품에서 사용 중입니다. 런타임 의존성 0개. 번들·minify·gzip 기준으로 루트 엔트리 3.0 kB, `/tools` 단독 2.2 kB, 둘 다 쓰면 4.2 kB입니다(공통 코어를 공유합니다. esbuild로 `react`와 `@cornerstonejs/*`를 external로 두고 측정). CI에서 `@cornerstonejs/core` 5.1.1과 최신 5.x에 대해 실제 엔진을 띄우는 브라우저 테스트로 검증합니다.
+- 마지막 두 훅은 `react-cornerstone3d/tools`에서 가져와요.
+- `ViewportState`에는 `sliceIndex` · `numberOfSlices` · `voiRange` · `camera` · `currentImageId` · `kind`가 있고, Stack이면 `imageIds`도 있어요. 셀렉터로 필요한 값만 고르면, 그 값이 바뀔 때만 다시 렌더돼요.
+- 뷰포트 `<div>`를 켜고 끄는 `<CornerstoneViewport />` 컴포넌트도 있어요. 쓰지 않아도 돼요.
 
-<details>
-<summary>훅이 없다면 어떤 코드를 쓰게 되는지 펼쳐보기</summary>
+전체 API는 [`docs/api.md`](./docs/api.md)에 있어요(영문).
 
-```tsx
-function SliceIndicator() {
-  const [state, setState] = useState<{ slice: number; total: number }>();
+## 이렇게 써요
 
-  useEffect(() => {
-    const enabled = getEnabledElementByViewportId('ct-axial');
-    if (!enabled) return; // 뷰포트가 아직 없으면? 나중에 생겨도 영영 구독하지 않는다
-    const viewport = enabled.viewport as Types.IStackViewport;
-    const { element } = viewport;
+자주 만드는 위젯 4개예요. 모두 `viewportId` 하나로 동작해요.
 
-    const update = () =>
-      setState({
-        slice: viewport.getSliceIndex(),
-        total: viewport.getNumberOfSlices(),
-      });
-    update(); // 첫 렌더 ~ 구독 시작 사이의 갭 보정 — 잊기 쉬운 줄
+### 슬라이스 슬라이더
 
-    element.addEventListener(Enums.Events.CAMERA_MODIFIED, update);
-    element.addEventListener(Enums.Events.VOI_MODIFIED, update);
-    element.addEventListener(Enums.Events.STACK_NEW_IMAGE, update);
-    return () => {
-      element.removeEventListener(Enums.Events.CAMERA_MODIFIED, update);
-      element.removeEventListener(Enums.Events.VOI_MODIFIED, update);
-      element.removeEventListener(Enums.Events.STACK_NEW_IMAGE, update);
-    };
-  }, []);
-
-  if (!state) return null;
-  return <span>slice {state.slice + 1} / {state.total}</span>;
-}
-```
-
-29줄이고 그중 24줄이 배선입니다 — 데모가 `demo/slider-by-hand.tsx`에서 세는 바로 그 24줄입니다. 그러고도 남는 문제들: 마운트 순서 경합(뷰포트가 나중에 enable되면 영영 `undefined`), 검사를 닫아도 사본이 붙잡고 있는 유령 값, concurrent 렌더링에서의 tearing, 드래그 중 엔진 이벤트마다 리렌더. 그리고 이 전부를 위젯마다 반복. 라이브러리는 이것들을 중앙에서 해결합니다.
-
-</details>
-
-## 왜 만들었나
-
-Cornerstone3D가 잘못 만들어진 게 아닙니다 — **엔진**이지 스토어가 아닐 뿐입니다. 자체 가변 상태를 관리하고 변경 시 이벤트를 발생시키는데, React는 `Object.is`로 비교할 불변 스냅샷이 필요합니다. `useViewportState`는 그 둘을 잇는 어댑터입니다: 엔진 이벤트를 구독하고, 불변 스냅샷을 캐싱하고, 데이터가 실제로 바뀌었을 때만 새로 만듭니다.
-
-그 어댑터 없이는, 모든 React 뷰어가 같은 이벤트 배관을 손수 재발명하고 같은 버그 계층을 떠안습니다:
-
-- **업데이트 유실** — 첫 렌더와 `useEffect` 구독 시작 사이의 갭
-- **Tearing** — React 18+ concurrent 렌더링에서 한 화면의 두 컴포넌트가 서로 다른 슬라이스 번호를 표시
-- **구독 누수** — StrictMode 이중 마운트에서
-- **마운트 순서 경합** — 뷰포트가 enable되기 전에 UI가 먼저 마운트될 때
-- **무한 루프 또는 깊은 비교 땜질** — Cornerstone3D getter는 매 호출 새 객체를 만들므로 — `getCamera()`는 언제나, `getProperties()`도 마찬가지(그 안의 Stack `voiRange`만 바뀌기 전까지 같은 객체로 돌아옴) — naive한 `getSnapshot`은 절대 안정되지 않음. 이건 누구에게나 어려운 문제입니다: OHIF의 뷰포트 훅들도 React Compiler를 끄면서 그 이유를 "메모이제이션이 참조 순수성을 가정하므로 컴파일하면 업데이트가 조용히 사라진다"고 적어 두었습니다 ([hooks.ts @ 9753879](https://github.com/OHIF/Viewers/blob/9753879/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/hooks.ts#L1-L5)). 데모 패널 5가 세 군데를 더 인용합니다.
-
-이 라이브러리는 그 버그 계층을 중앙에서 한 번에 해결합니다. UI 컴포넌트는 엔진 상태의 순수 함수가 됩니다.
-
-## 핵심 설계
-
-이 문서가 이름처럼 쓰는 단어 셋. **Engine**은 지금 돌고 있는 여러분의 Cornerstone3D — 렌더링 엔진, 뷰포트, 캐시, 그리고 tools 패키지의 ToolGroup과 어노테이션 상태입니다. **Snapshot**은 그 상태 한 조각을 훅이 건네주는 frozen 사본으로, 그 상태가 바뀔 때만 교체됩니다. **Binding**은 키(viewportId, imageId) 하나당 하나뿐인 구독으로, 그 키를 읽는 모든 컴포넌트를 위해 Snapshot을 최신으로 유지합니다. 아래 규칙은 전부 이 문서 안에 그대로 적혀 있고, ADR 링크에는 그 근거와 탈락한 대안이 있습니다.
-
-모든 것을 결정하는 세 가지 선택 (전체 근거는 [`docs/adr/`](./docs/adr/)):
-
-1. **Engine이 유일한 진실 공급원.** 읽기는 Engine → 이벤트 → 불변 Snapshot → `useSyncExternalStore`로 흐릅니다. 쓰기는 평범한 Cornerstone3D API 호출 그대로이며 — 그 효과는 엔진 이벤트로 되돌아와 React에 반영됩니다. 병렬 쓰기 API 없음, 에코 억제 없음, 상태를 누가 바꿨든(코드든 마우스 드래그든) 읽기 경로는 하나입니다.
-
-2. **라이브러리는 엔진을 소유하지 않습니다.** 훅은 `viewportId`만 받아 Cornerstone3D 자체의 전역 레지스트리로 뷰포트를 찾습니다. Provider 없음, 싱글톤 없음, engine prop 없음 — 앱의 기존 엔진 관리는 그대로 유지됩니다.
-
-3. **부재는 정상 상태입니다.** 아직 enable되지 않은 뷰포트는 `undefined`를 반환하고, 뷰포트가 생기면 값이 자동으로 채워지며, destroy되면 다시 비워집니다. 그동안 무엇을 렌더링할지는 전적으로 앱의 결정입니다.
-
-그 위에서 Snapshot 계층이 **참조 안정성**(상태 무변경 ⇒ 동일 참조, 낭비 리렌더 없음, 루프 없음)과 **불변성**(deep-frozen — 받은 객체가 나중에 변하지 않음)을 보장합니다. 그리고 필드는 Engine에 그것을 읽는 getter와 그것이 바뀌었다고 알리는 이벤트가 **둘 다** 있을 때만 들어옵니다 ([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)) — `loaded`는 있고 `loading`은 없는 이유입니다.
-
-## API
-
-### `useViewportState(viewportId, selector?)`
-
-```ts
-function useViewportState(viewportId: string, selector?: undefined): ViewportState | undefined;
-function useViewportState<T>(viewportId: string, selector: (state: ViewportState) => T): T | undefined;
-function useViewportState<T>(viewportId: string, selector?: (state: ViewportState) => T): T | ViewportState | undefined;
-```
-
-- **`viewportId`** — Cornerstone3D 전역 레지스트리로 뷰포트를 찾습니다. 해당 id의 뷰포트가 enable되어 있지 않으면 `undefined`를 반환합니다.
-- **`selector`** — 선택한 값이 `Object.is` 기준으로 바뀔 때만 컴포넌트가 리렌더됩니다. 뷰포트 부재 중에는 호출되지 않습니다. 원시값이나 이미 존재하는 필드를 고르세요(`s => s.voiRange`는 무관한 변경에도 참조가 유지됩니다). 값을 *만들어* 돌려주는 셀렉터 — `s => ({ index: s.sliceIndex })` — 는 직전 결과와 `Object.is`로 같을 수 없으므로 Engine 이벤트마다 리렌더됩니다 ([ADR 0004](./docs/adr/0004-selector-memo-stays-hand-rolled.md)). `undefined` 셀렉터는 셀렉터 없음과 같으므로, 래퍼 훅이 선택적 셀렉터를 그대로 넘길 수 있습니다(세 번째 오버로드).
-
-Engine 이벤트는 애니메이션 프레임당 최대 한 번의 업데이트로 합쳐집니다. 드래그 중 이벤트마다가 아니라 프레임마다 한 번 렌더됩니다. 끄는 옵션은 없습니다: Snapshot은 이벤트 스트림이 아니라 *상태*이고, 이벤트 하나하나가 필요한 컴포넌트는 Cornerstone3D 리스너를 직접 쓰는 것이 맞습니다 ([ADR 0006](./docs/adr/0006-the-frame-is-the-unit-of-consistency.md)).
-
-`ViewportState`는 판별 유니온입니다. `sliceIndex` / `numberOfSlices`(Slice Position)는 모든 kind 공통이라 하나의 슬라이더가 Stack과 MPR 화면을 모두 담당합니다. 나머지 kind별 필드는 `kind`로 좁혀 읽으세요:
-
-```ts
-interface ViewportStateCommon { camera: Types.ICamera; voiRange: Types.VOIRange | undefined; sliceIndex: number | undefined; numberOfSlices: number | undefined; currentImageId: string | undefined }
-interface StackViewportState  extends ViewportStateCommon { kind: 'stack';  sliceIndex: number; numberOfSlices: number; imageIds: readonly string[] }
-interface VolumeViewportState extends ViewportStateCommon { kind: 'volume' }
-type ViewportState = StackViewportState | VolumeViewportState;
-```
-
-모든 상태 객체는 deep-frozen Snapshot이며, 상태가 실제로 바뀌기 전까지 참조가 유지됩니다. 재구축은 직전 Snapshot과 구조를 공유하므로 움직이지 않은 필드는 깊이와 상관없이 참조가 그대로 유지됩니다 — 줌을 해도 `s => s.voiRange`에 새 객체가 가지 않고, 스크롤을 해도 `s => s.imageIds`에 새 배열이 가지 않습니다. Stack에서 `sliceIndex`는 *요청된* 슬라이스입니다 — 이미지 로드가 끝날 때가 아니라 스크롤이 일어난 순간 갱신됩니다 ([ADR 0003](./docs/adr/0003-image-id-index-is-the-requested-slice.md)). Volume에서는 카메라에서 파생되므로 화면보다 앞서가지 않습니다. 슬라이스가 없는 뷰포트(3D, `setVolumes` 전의 Volume)는 두 필드 모두 `undefined`입니다.
-
-`currentImageId`는 뷰포트가 가리키는 이미지입니다: Stack에서는 요청된 슬라이스의 id, Volume에서는 카메라에 가장 가까운 이미지, 가리키는 것이 없으면(`setStack` 전의 Stack, 데이터 전의 Volume, 3D) `undefined`. `imageIds`는 Stack의 이미지 목록으로, `setStack`이 내용을 바꿀 때만 교체됩니다. 이 둘이 아래 이미지 훅의 키가 됩니다.
-
-위젯 둘을 더 보면 이런 모양입니다:
+Stack이든 Volume(MPR)이든 같은 코드예요. 슬라이더를 움직일 때는 Cornerstone3D를 그대로 불러요.
 
 ```tsx
 import { getEnabledElementByViewportId, utilities } from '@cornerstonejs/core';
+import { useViewportState } from 'react-cornerstone3d';
 
-// W/L 표시. 카메라만 움직일 때 `voiRange`는 참조가 유지되므로
-// window/level 드래그에만 리렌더되고 그 외에는 가만히 있습니다.
-function WindowLevel({ viewportId }: { viewportId: string }) {
-  const voi = useViewportState(viewportId, (s) => s.voiRange);
-  if (!voi) return null;
-  return <span>W {Math.round(voi.upper - voi.lower)} L {Math.round((voi.upper + voi.lower) / 2)}</span>;
-}
-
-// Stack이든 Volume(MPR)이든 같은 슬라이더: Slice Position은 두 kind 공통입니다.
-// 쓰기는 평범한 Cornerstone3D 호출이고, 그 효과는 Engine 이벤트로 되돌아옵니다.
 function SliceSlider({ viewportId }: { viewportId: string }) {
   const slice = useViewportState(viewportId, (s) => s.sliceIndex);
   const total = useViewportState(viewportId, (s) => s.numberOfSlices);
@@ -146,130 +89,33 @@ function SliceSlider({ viewportId }: { viewportId: string }) {
 }
 ```
 
-### `useImageLoadState(imageId)` · `useImageLoadStates(imageIds)`
+### 슬라이스별 로드 상태 트랙
 
-```ts
-type ImageLoadState = 'absent' | 'loaded' | 'failed';
-function useImageLoadState(imageId: string | undefined): ImageLoadState | undefined;
-function useImageLoadStates(imageIds: readonly string[] | undefined): readonly ImageLoadState[] | undefined;
-```
-
-이미지가 캐시에 있는지를, 캐시 모듈이 말하는 대로(`cache.isLoaded`) 돌려줍니다. 뷰포트가 아니라 캐시의 말입니다: 로드는 됐지만 아직 어느 캔버스에도 그려지지 않은 이미지가 있을 수 있습니다.
-
-- `'loaded'` — 캐시에 있습니다. 캐시 getter가 늘 우선합니다.
-- `'failed'` — 지켜보는 동안 로드가 실패했고(`IMAGE_LOAD_FAILED`), 그 뒤로 캐시에 들어온 적이 없습니다. 재시도에는 시작 이벤트가 없으므로 이미지가 들어오거나(`'loaded'`) 다시 실패할 때까지 `'failed'`로 남습니다.
-- `'absent'` — 그 밖의 전부: 요청한 적 없음, 퇴거됨, 아무도 지켜보지 않을 때 실패함. 캐시는 실패한 항목을 지우고 기록을 남기지 않으므로, 아무도 듣지 못한 실패는 보고할 수 없습니다 ([ADR 0009](./docs/adr/0009-a-heard-failure-is-a-field.md)).
-- `undefined` — 물어볼 이미지가 없었습니다(`imageId`가 `undefined`).
-
-모든 상태가 빈 문자열이 아니므로 `if (state)`가 아니라 `=== 'loaded'`로 비교하세요.
-
-배열 훅은 목록 전체에 대한 `useImageLoadState`입니다: 항목마다 같은 답, frozen 배열 하나, 어떤 항목이든 바뀌었을 때만 교체. `undefined`를 주면 `undefined`, 빈 목록은 늘 같은 빈 배열입니다. 자기 상태는 없습니다 — `useImageLoadState(imageIds[i])`를 읽는 눈금 컴포넌트와 `useImageLoadStates(imageIds)`를 읽는 트랙은 이미지당 하나의 Binding을 공유합니다.
-
-라이브러리는 뷰포트 상태와 이미지 상태를 조인하지 않습니다. 조인은 앱의 몫이고, 두 줄입니다:
+실패한 슬라이스만 빨갛게 칠할 수 있어요. 뷰포트의 이미지 목록과 이미지별 로드 상태를 앱에서 합쳐요.
 
 ```tsx
+import { useImageLoadStates, useViewportState } from 'react-cornerstone3d';
+
 function LoadTrack({ viewportId }: { viewportId: string }) {
   const imageIds = useViewportState(viewportId, (s) => (s.kind === 'stack' ? s.imageIds : undefined));
   const current  = useViewportState(viewportId, (s) => s.currentImageId);
-  const states   = useImageLoadStates(imageIds); // readonly ImageLoadState[] | undefined
+  const states   = useImageLoadStates(imageIds); // 'absent' | 'loaded' | 'failed' 의 배열
   if (!imageIds || !states) return null;
-  return <div className="track">{imageIds.map((id, i) => <span key={id} data-state={states[i]} data-current={id === current} />)}</div>;
+  return (
+    <div className="track">
+      {imageIds.map((id, i) => <span key={id} data-state={states[i]} data-current={id === current} />)}
+    </div>
+  );
 }
 ```
 
-없는 것: *로딩 중*. 로드를 요청하면 캐시 항목이 이벤트 없이 조용히 생기므로 Snapshot이 따라갈 수 없습니다 ([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). 눈금 N개를 그리는 것도 앱의 몫입니다: N이 크면 행을 memo하거나 canvas에 그리세요.
+### 측정 목록
 
-내부적으로 Cornerstone3D의 `eventTarget`은 리스너를 평범한 배열로 들고 있어서, 라이브러리는 관찰 중인 모든 이미지에 대해 리스너 한 벌(추가, 제거, 로드 실패)만 붙이고 id로 라우팅합니다 — 슬라이스 천 장을 관찰해도 리스너는 삼천 개가 아니라 셋입니다.
-
-### `useCacheState()`
-
-```ts
-interface CacheState { readonly imageBytes: number }
-function useCacheState(): CacheState;
-```
-
-캐시 모듈이 보고하는 보유량입니다. `imageBytes`는 `cache.getCacheSize()` — 캐시가 세는 이미지 바이트입니다(볼륨은 그 수에 들어가지 않아서 이름이 "image"입니다). `IMAGE_CACHE_IMAGE_ADDED` / `_REMOVED`를 따라가며, 한 프레임에 천 장이 들어와도 렌더는 한 번이고, 객체는 frozen이고 숫자가 바뀔 때만 교체됩니다. `undefined`는 없습니다 — 캐시는 항상 있습니다. 최대치는 여기 없습니다: `setMaxCacheSize`는 이벤트를 내지 않고, 그 값은 앱이 정했으니 앱이 압니다.
-
-```tsx
-function MemoryGauge({ maxBytes }: { maxBytes: number }) {
-  const { imageBytes } = useCacheState();
-  return <meter min={0} max={maxBytes} value={imageBytes}>{Math.round(imageBytes / 2 ** 20)} MB</meter>;
-}
-```
-
-침묵 경로 하나: progressive 로딩 중 Cornerstone3D의 `setPartialImage`는 이벤트 없이 크기를 줄이므로, 다음 캐시 이벤트까지 `imageBytes`가 약간 크게 읽힐 수 있습니다.
-
-### `<CornerstoneViewport />`
-
-선택 사항. `<div>`를 렌더링하고 마운트 시 뷰포트로 enable하며, div 크기가 바뀌면 `ResizeObserver`로 `engine.resize()`를 호출해 캔버스를 맞추고, 언마운트 시 disable합니다 — 단 자기 div가 아직 그 `viewportId`를 쥐고 있을 때만이므로, 그 id를 가져간 더 새 컴포넌트(exit 애니메이션, 두 번째 root)는 그대로 유지됩니다. 계약은 여전히 마운트된 컴포넌트 하나당 `viewportId` 하나입니다: 겹친 두 컴포넌트 중 새 쪽이 먼저 언마운트되면, Cornerstone3D가 이미 id를 가져갔으므로 옛 쪽은 빈 화면으로 남습니다. Engine은 앱이 만들고, 컴포넌트는 레지스트리로 찾기만 합니다. 부모가 자기 cleanup에서 Engine을 먼저 destroy했다면(React는 cleanup을 부모부터 실행합니다) 컴포넌트의 cleanup은 그걸 알아채고 아무것도 하지 않습니다.
-
-```tsx
-import { Enums } from '@cornerstonejs/core';
-import { CornerstoneViewport } from 'react-cornerstone3d';
-
-<CornerstoneViewport
-  viewportId="ct-axial"
-  type={Enums.ViewportType.STACK}
-  onEnabled={(viewport) => toolGroup.addViewport(viewport.id, viewport.renderingEngineId)}
-  style={{ width: 512, height: 512 }}
-/>
-```
-
-| Prop | 설명 |
-|---|---|
-| `viewportId` | enable할 id — `useViewportState`가 관찰하는 id와 같습니다. |
-| `type` | `Enums.ViewportType`, `enableElement`에 그대로 전달. |
-| `defaultOptions?` | `Types.ViewportInputOptions`, enable 시점에 한 번만 적용. 이후 변경해도 재-enable하지 않습니다. |
-| `renderingEngineId?` | enable할 Engine. 기본값은 앱에 등록된 유일한 Engine이며, 0개 또는 여러 개인데 id가 없으면 throw합니다. |
-| `onEnabled?` | `(viewport: Types.IViewport) => void`. enable할 때마다 직후에 호출됩니다: 첫 마운트, StrictMode의 재마운트, `viewportId` / `type` / `renderingEngineId` 변경이 일으키는 재-enable. enable마다 새 뷰포트가 생기고, Cornerstone3D는 disable 때 옛 뷰포트를 ToolGroup과 synchronizer에서 빼므로 뷰포트별 설정(`toolGroup.addViewport`, `setStack`)은 여기서 다시 하세요. 컴포넌트의 effect에서, 어떤 부모 effect보다 먼저 돌므로 여기서 쓰는 ToolGroup은 마운트 전에 있어야 합니다. 가장 최근 콜백만 쓰이며, 콜백이 바뀌는 것만으로는 재-enable하지 않습니다. 콜백이 throw하면 뷰포트를 disable하고 에러를 다시 던집니다. |
-| `...divProps` | 나머지는 모두 `<div>`로 전달. |
-
-마운트 시 Engine이 없는 것은 마운트 순서 버그이므로 컴포넌트는 조용히 넘어가지 않고 throw합니다 — 뷰포트 부재를 정상 상태로 보는 훅과 다른 점입니다.
-
-### `react-cornerstone3d/tools`
-
-`@cornerstonejs/tools`에 있는 상태입니다. core만 쓰는 앱이 tools 패키지를 로드하지 않도록 별도 엔트리로 제공합니다 ([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)). `@cornerstonejs/tools`는 선택적 peer dependency이며, tools 패키지 자체가 요구하듯 core와 같은 버전으로 설치하세요.
-
-```ts
-import { refreshAnnotations, useActiveTool, useAnnotations, type AnnotationState } from 'react-cornerstone3d/tools';
-
-function useActiveTool(viewportId: string): string | undefined;
-function useAnnotations(viewportId: string, toolName?: string): readonly AnnotationState[] | undefined;
-function refreshAnnotations(): void;
-
-interface AnnotationState {
-  readonly annotationUID: string;
-  readonly toolName: string;
-  readonly referencedImageId: string | undefined;
-  readonly isLocked: boolean;
-  readonly isVisible: boolean;
-  readonly isSelected: boolean;
-  readonly data: Readonly<Record<string, unknown>>; // 평범한 frozen 사본: handles, cachedStats, label, … (typed array는 일반 배열로)
-}
-```
-
-**`useActiveTool(viewportId)`** — 그 뷰포트의 ToolGroup에서 주 마우스 버튼에 활성화된 도구입니다. `setToolActive`에 넘긴 이름 그대로, `getActivePrimaryMouseButtonTool`이 보고하는 값입니다. 어떤 ToolGroup도 뷰포트를 갖고 있지 않거나 주 버튼에 활성 도구가 없으면 `undefined`. `TOOL_MODE_CHANGED`, `TOOL_ACTIVATED`, 뷰포트의 그룹 가입·탈퇴, 뷰포트의 enable·disable을 따라갑니다. 쓰기는 `toolGroup.setToolActive(...)` 그대로입니다. 다만 `setToolActive`는 주 버튼을 쥐고 있던 도구에게서 그 버튼을 빼앗지 않으므로, 그 도구를 먼저 passive로 돌리세요.
-
-```tsx
-import { Enums as ToolsEnums, ToolGroupManager } from '@cornerstonejs/tools';
-
-function ToolButton({ viewportId, tool }: { viewportId: string; tool: string }) {
-  const active = useActiveTool(viewportId);
-  const activate = () => {
-    const group = ToolGroupManager.getToolGroupForViewport(viewportId);
-    // setToolActive는 이전 도구에게서 Primary를 빼앗지 않습니다: 그 도구를 먼저 passive로.
-    const current = group?.getActivePrimaryMouseButtonTool();
-    if (current && current !== tool) group!.setToolPassive(current);
-    group?.setToolActive(tool, { bindings: [{ mouseButton: ToolsEnums.MouseBindings.Primary }] });
-  };
-  return <button aria-pressed={active === tool} onClick={activate}>{tool}</button>;
-}
-```
-
-**`useAnnotations(viewportId, toolName?)`** — 뷰포트의 frame of reference에 있는 어노테이션 목록을, tools 패키지의 어노테이션 상태가 보고하는 대로 돌려줍니다. 모든 도구의 것, 또는 도구 하나의 것. frame of reference가 없는 이미지(CR, DX, US, SC, 웹 이미지)에서는 뷰포트 스택의 이미지들에 있는 어노테이션, 즉 tools 패키지가 거기에 그리는 것들입니다: 이미지별이 아니라 스택별이라 스크롤해도 배열이 유지되고(frame of reference가 있는 이미지와 없는 이미지가 섞인 스택은 스크롤하면서 두 목록 사이를 오갑니다. tools 패키지가 그리는 것도 마찬가지입니다), 이미지 하나만 보려면 `referencedImageId`로 거르세요. 뷰포트가 없으면 `undefined`, 아직 가리키는 것이 없거나 그린 것이 없으면 늘 같은 빈 배열. 항목은 tools 패키지가 그 어노테이션이 바뀌었다고 말했을 때(`ANNOTATION_ADDED` / `MODIFIED` / `COMPLETED` / `REMOVED`)나 잠금·표시·선택이 바뀌었을 때만 교체되고(뷰포트에 새 스택이 들어오거나(`setStack`) 다시 enable될 때, 그리고 `refreshAnnotations()`를 부르면 모든 항목이 한 번 교체됩니다), 배열은 어떤 항목이든 바뀌었을 때만 교체됩니다 — `annotationUID`를 key로 하고 `memo`로 감싼 행은 다른 어노테이션을 드래그하는 동안 리렌더되지 않습니다. `MODIFIED`는 드래그 속도로 오지만 프레임이 한 번의 렌더로 합칩니다. `data`는 평범한 사본입니다: typed array는 일반 배열이 되고, 안에 든 클래스 인스턴스(contour의 `pointsManager`)는 빠지며, `storePointData`의 복셀별 샘플(`pointsInShape`, `pointsInVolume`, 깊이 무관)도 빠집니다 — 필요하면 항목이 바뀔 때 `annotation.state.getAnnotation(annotationUID)`로 읽으세요. `highlighted` / `invalidated`는 이벤트 없이 바뀌므로 필드가 아닙니다.
+길이 측정 하나를 끄는 동안 다른 행은 다시 렌더되지 않아요. 바뀐 측정만 새 객체를 받기 때문이에요.
 
 ```tsx
 import { LengthTool, annotation } from '@cornerstonejs/tools';
+import { useAnnotations } from 'react-cornerstone3d/tools';
 
 function Measurements({ viewportId }: { viewportId: string }) {
   const lengths = useAnnotations(viewportId, LengthTool.toolName);
@@ -286,84 +132,309 @@ function Measurements({ viewportId }: { viewportId: string }) {
 }
 ```
 
-**`refreshAnnotations()`** — 다음 프레임에 모든 `useAnnotations` 목록을 어노테이션 상태에서 다시 만듭니다. tools 패키지가 이벤트 없이 바꾸는 경우를 위한 것입니다: 어노테이션 매니저 자신의 메서드(`restoreAnnotations`, `addAnnotation`, `removeAnnotation`. 이벤트를 내는 건 `annotation.state.*` 호출뿐입니다), `setAnnotationManager` / `resetAnnotationManager`, `cornerstoneTools.destroy()`. 모든 항목이 새 참조가 되므로 그런 변경 뒤에 한 번만 부르고, 매 프레임 부르지는 마세요.
+저장해 둔 측정을 `restoreAnnotations(saved)`로 불러온 뒤에는 `refreshAnnotations()`를 한 번 불러 주세요. 이유는 [알려진 한계](#알려진-한계)에 있어요.
 
-```ts
-import { annotation } from '@cornerstonejs/tools';
-import { refreshAnnotations } from 'react-cornerstone3d/tools';
+### 한 화면에 모으면
 
-// 저장해 둔 측정을 불러오거나, 저장한 상태로 되돌릴 때:
-annotation.state.getAnnotationManager().restoreAnnotations(saved);
-refreshAnnotations();
+위젯을 어디에 두든, 뷰포트보다 먼저 마운트되든 상관없어요. `enableElement`를 직접 하고 있다면 `<CornerstoneViewport />` 대신 그대로 두세요.
+
+```tsx
+import { Enums } from '@cornerstonejs/core';
+import { LengthTool } from '@cornerstonejs/tools';
+import { CornerstoneViewport } from 'react-cornerstone3d';
+
+function Viewer() {
+  return (
+    <>
+      <CornerstoneViewport
+        viewportId="ct-axial"
+        type={Enums.ViewportType.STACK}
+        onEnabled={(viewport) => toolGroup.addViewport(viewport.id, viewport.renderingEngineId)}
+        style={{ width: 512, height: 512 }}
+      />
+      <SliceSlider viewportId="ct-axial" />
+      <LoadTrack viewportId="ct-axial" />
+      <Measurements viewportId="ct-axial" />
+    </>
+  );
+}
 ```
 
-### 서버 렌더링
+`onEnabled`는 뷰포트가 켜질 때마다 불려요. 다시 켜면 새 뷰포트가 생기니, `toolGroup.addViewport` 같은 뷰포트별 설정은 여기서 해 주세요.
 
-모든 훅은 서버(Next.js prerender, 스트리밍 SSR)에서 "아무것도 없음" 값으로 렌더됩니다: `useViewportState`, `useActiveTool`, `useAnnotations`는 `undefined`, `useImageLoadState`는 `'absent'`(id가 `undefined`면 `undefined`), `useImageLoadStates`는 `'absent'`로 채운 배열(`undefined`면 `undefined`), `useCacheState`는 `{ imageBytes: 0 }`. hydration 뒤에는 각자 클라이언트 값을 읽고, 값이 다른 곳만 다시 렌더합니다. `node_modules`를 external로 두는 서버는 `@cornerstonejs/core`·`tools` 5.2.0 이상도 필요합니다(**요구사항** 참고).
+<details>
+<summary>예시 더 보기: W/L 표시, 메모리 게이지, 툴바 버튼</summary>
 
-## 현재 상태
+**W/L 표시**: `voiRange`는 카메라만 움직일 땐 같은 객체로 남아요. 그래서 W/L을 끌 때만 다시 렌더돼요.
 
-v0.6 — 동기화만. 이 라이브러리의 유일한 책임은 상태 동기화입니다.
+```tsx
+function WindowLevel({ viewportId }: { viewportId: string }) {
+  const voi = useViewportState(viewportId, (s) => s.voiRange);
+  if (!voi) return null;
+  return <span>W {Math.round(voi.upper - voi.lower)} L {Math.round((voi.upper + voi.lower) / 2)}</span>;
+}
+```
 
-| 기능 | 상태 |
-|---|---|
-| Stack 뷰포트 상태 (카메라, VOI, 슬라이스 인덱스) | ✅ |
-| Volume 뷰포트 상태 + kind별 타입 | ✅ |
-| Slice Position(`sliceIndex`, `numberOfSlices`) 두 kind 공통 | ✅ |
-| 뷰포트가 가리키는 것 (`currentImageId`; Stack `imageIds`) | ✅ |
-| Image Load State (`useImageLoadState`, `useImageLoadStates`) | ✅ |
-| 뷰포트 부재 계약 (`undefined`) | ✅ |
-| viewportId당 공유 Binding, StrictMode 안전 | ✅ |
-| 뷰포트 enable/destroy 시 자동 채움/비움 | ✅ |
-| 셀렉터 (내가 쓰는 값이 바뀔 때만 리렌더) | ✅ |
-| 고빈도 이벤트 rAF 배칭 | ✅ |
-| 선택적 `<CornerstoneViewport />` 컴포넌트 | ✅ |
-| Generic Viewport (PLANAR_NEXT, CS3D 5.x `useGenericViewport`) | ✅ — Stack·Volume 모두; 레거시 `setProperties`로 쓴 VOI는 Cornerstone3D 자체 `WindowLevelTool`을 포함해 거기서 이벤트를 내지 않으므로 `voiRange`가 놓칩니다 ([한계](#한계), [cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)) |
-| Image Load State의 실패 보고 (`'absent' \| 'loaded' \| 'failed'`) | ✅ |
-| Cache State (`useCacheState`: 캐시가 쥔 이미지 바이트) | ✅ |
-| 활성 도구 (`useActiveTool`, `react-cornerstone3d/tools`) | ✅ |
-| Annotation State (`useAnnotations`: frame of reference별 목록, 그것이 없는 이미지는 스택별, 잠금·표시·선택, 평범한 `data`) | ✅ |
-| 이벤트 없는 어노테이션 변경을 위한 `refreshAnnotations()` | ✅ |
-| 서버 렌더링 (훅마다 "아무것도 없음" 값) | ✅ |
-| `<CornerstoneViewport />`가 div 크기에 캔버스를 맞춤 | ✅ |
-| Volume `volumeIds` | 로드맵 |
-| 세그멘테이션 상태 (같은 엔트리, 같은 규칙) | 로드맵 |
+**메모리 게이지**: 최대치는 앱이 `setMaxCacheSize`로 정한 값이라 앱이 이미 알고 있어요.
 
-**1.0 기준** (0.x 동안 바뀔 수 있음):
+```tsx
+import { useCacheState } from 'react-cornerstone3d';
 
-- `react-cornerstone3d/tools`에 세그멘테이션 상태, 같은 getter·이벤트 규칙으로
-- breaking change 없는 minor 릴리스 한 번 — API가 자리 잡았다는 뜻
-- 저자의 것 말고 두 번째 제품 뷰어
+function MemoryGauge({ maxBytes }: { maxBytes: number }) {
+  const { imageBytes } = useCacheState();
+  return <meter min={0} max={maxBytes} value={imageBytes}>{Math.round(imageBytes / 2 ** 20)} MB</meter>;
+}
+```
 
-**요구사항:** React 18+, `@cornerstonejs/core` 5.1.1 이상의 5.x; `/tools` 엔트리에만 같은 범위의 `@cornerstonejs/tools` (선택적 peer, core와 같은 버전). ESM만 제공하며, 모든 상대 import에 `.js`가 붙어 있어 Node ESM, Vitest, webpack 5가 로드할 수 있습니다. 단, Node ESM — 따라서 패키지를 external로 두는 Vitest(기본값)·서버 — 에서는 `@cornerstonejs/core`·`tools` 5.2.0 이상이 필요합니다. 5.1.x는 자체 ESM에 Node가 거부하는 디렉터리 import가 있어(`ERR_UNSUPPORTED_DIR_IMPORT`) 이 패키지와 무관하게 실패합니다. 번들러는 5.1.1에서도 문제없고, 5.1.x에서 Vitest를 쓰면 inline하세요(`test.server.deps.inline: [/@cornerstonejs\//, 'react-cornerstone3d']`). 타입은 `node10`을 포함한 모든 `moduleResolution`에서 해석됩니다. `exports`에 `default` 조건이 있어 Jest 리졸버가 엔트리를 찾지만, 패키지에 대한 ESM 지원은 Jest 쪽에서 켜야 합니다. CI는 `@cornerstonejs/core` 5.1.1과 최신 5.x에서 돕니다.
+**툴바 버튼**: `setToolActive`는 이전 툴의 기본 마우스 버튼을 뺏지 않아요. 이전 툴을 먼저 passive로 바꿔 주세요.
 
-**안정성:** 메이저 버전이 0인 동안 breaking change는 minor 릴리스(0.x → 0.y)에서만 일어나고 [CHANGELOG.md](./CHANGELOG.md)에 기록됩니다. patch 릴리스는 그대로 받아도 안전합니다. 정확한 버전 또는 tilde 범위(`~0.6.0`)로 고정하기를 권장합니다.
+```tsx
+import { Enums as ToolsEnums, ToolGroupManager } from '@cornerstonejs/tools';
+import { useActiveTool } from 'react-cornerstone3d/tools';
 
-## 한계
+function ToolButton({ viewportId, tool }: { viewportId: string; tool: string }) {
+  const active = useActiveTool(viewportId);
+  const activate = () => {
+    const group = ToolGroupManager.getToolGroupForViewport(viewportId);
+    const current = group?.getActivePrimaryMouseButtonTool();
+    if (current && current !== tool) group!.setToolPassive(current);
+    group?.setToolActive(tool, { bindings: [{ mouseButton: ToolsEnums.MouseBindings.Primary }] });
+  };
+  return <button aria-pressed={active === tool} onClick={activate}>{tool}</button>;
+}
+```
 
-Cornerstone3D가 말해주지 않아서 훅이 볼 수 없는 것들:
+</details>
 
-- **같은 `viewportId`를 가진 Engine 두 개.** 훅은 `getEnabledElementByViewportId`로 찾는데, 이 함수는 그 id를 가진 첫 Engine을 돌려줍니다. 두 번째 Engine의 같은 id 뷰포트는 보이지 않고, 그쪽의 disable 이벤트가 첫 번째의 Snapshot을 비웁니다. 뷰포트 id는 Engine을 넘어 고유하게 지으세요.
-- **`defaultOptions.suppressEvents: true`**는 레거시 뷰포트(GPU의 STACK, ORTHOGRAPHIC, PERSPECTIVE, VOLUME_3D. Generic Viewport는 이 옵션을 무시합니다)에서 `ELEMENT_ENABLED`, `CAMERA_MODIFIED`, `IMAGE_LOAD_ERROR`, `IMAGE_SPACING_CALIBRATED`를 막습니다. VOI와 stack 이벤트는 여전히 옵니다. 어떤 훅도 그런 뷰포트가 생기는 것을 듣지 못합니다: 그 `viewportId`의 첫 훅이 `enableElement` 전에, 또는 같은 id의 재-enable을 사이에 두고 구독했다면 그 id의 Binding은 `undefined`로 남고, 나중에 합류하는 훅도 모두 그렇습니다. 전부 언마운트될 때까지요 — 첫 훅은 enable 뒤에 구독하세요. 일단 보인 뒤에도 카메라와 Volume의 Slice Position은 다른 이벤트가 올 때만 갱신됩니다. Cornerstone3D의 tools도 그런 뷰포트는 무시합니다: 이 옵션은 썸네일과 오프스크린 렌더용입니다.
-- **Generic Viewport의 window/level.** `useGenericViewport`에서 STACK이나 ORTHOGRAPHIC 뷰포트는 Cornerstone3D의 레거시 어댑터이고, 그 `setProperties({ voiRange })`는 렌더만 하고 이벤트를 내지 않습니다 ([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)). Cornerstone3D 자체 `WindowLevelTool`이 이 경로로 VOI를 쓰므로(`WindowLevelRegionTool`과 magnify 도구들도), W/L 드래그 중에도 끝난 뒤에도 다른 카메라·VOI 이벤트가 올 때까지 `voiRange`는 옛 값입니다. 앱 코드에서 쓰는 VOI는 `VOI_MODIFIED`를 내는 `setDisplaySetPresentation({ voiRange })`로 쓰세요. 기본값인 레거시 뷰포트는 해당 없습니다.
-- **`removeVolumeActors`**는 `ACTORS_CHANGED`만 발사하는데 훅은 그걸 듣지 않습니다. 다음 카메라·VOI 이벤트까지 Snapshot은 이전 슬라이스와 VOI를 유지합니다.
-- **백그라운드 탭.** 재구축은 `requestAnimationFrame`으로 도는데, 탭이 숨겨지면 브라우저가 이를 멈춥니다. 모든 Snapshot은 마지막으로 보인 값을 유지하다가 돌아오면 한 프레임에 따라잡습니다. 그동안에도 읽기는 서로 모순되지 않습니다.
-- **뷰포트가 enable된 채로 destroy된 ToolGroup.** `ToolGroupManager.destroyToolGroup`(그리고 `ToolGroupManager.destroy()`)은 아무 이벤트도 내지 않으므로, `useActiveTool`은 다음 tools 이벤트나 뷰포트의 disable까지 destroy된 그룹의 도구를 계속 돌려줍니다. 먼저 `toolGroup.removeViewports(engineId)`를 부르세요. 그건 들립니다.
-- **이벤트 없는 어노테이션 변경.** `getAnnotationManager().restoreAnnotations(...)`, 매니저 자신의 `addAnnotation` / `removeAnnotation`, `setAnnotationManager` / `resetAnnotationManager`, `cornerstoneTools.destroy()`는 모든 `useAnnotations` 목록을 그대로 둡니다. 그 뒤에 `refreshAnnotations()`를 부르세요. 도구가 자기 핸들러 안에서 이벤트 없이 하는 수정(Length 텍스트 박스 드래그 등)은 그 어노테이션의 다음 이벤트에 보입니다.
-- **frame of reference로 추가한 어노테이션**(`addAnnotation(annotation, FrameOfReferenceUID)`, element가 아닌)은 어떤 ToolGroup이 그 도구를 어떤 모드로든 갖고 있을 때만 `ANNOTATION_ADDED`를 발사합니다 — tools 패키지의 early return입니다. 그런 어노테이션은 다음 이벤트에서야 목록에 들어옵니다.
-- **ToolGroup 여러 개가 한 뷰포트를 가지면** `getToolGroupForViewport`가 throw합니다. Cornerstone3D가 금지하는 구성이므로 훅은 그대로 통과시킵니다.
-- **레거시 getter가 없는 뷰포트 클래스.** `getCamera`가 없는 클래스(Generic Video·ECG 어댑터, 직접 요청한 `*_NEXT` 타입)는 계속 `camera: {}`를, `getProperties`가 없는 클래스는 `voiRange: undefined`를 보고합니다. 레거시 `WHOLE_SLIDE` 뷰포트는 `setWSI` 전까지 Cornerstone3D 자체 `getCurrentImageId` 안에서 throw하므로, 그 위의 `useViewportState`도 throw합니다.
+## 쓸 때 기억할 4가지
 
-## 범위 밖
+1. **쓰기는 Cornerstone3D로 해요.** 이 라이브러리에는 쓰기 API가 없어요. 엔진에 쓰면 엔진이 이벤트를 내고, 훅이 그 이벤트로 값을 갱신해요.
+2. **`undefined`는 정상이에요.** 뷰포트가 아직 없거나 닫혔다는 뜻이에요. `!`로 단언하지 말고 빈 상태를 그려 주세요.
+3. **셀렉터 안에서 새 객체를 만들지 마세요.** `s => ({ index: s.sliceIndex })`는 값이 그대로여도 매번 다시 렌더돼요. 원시값이나 이미 있는 필드를 고르세요.
+4. **로드 상태는 `=== 'loaded'`로 비교하세요.** 세 값 모두 빈 문자열이 아니라서 `if (state)`는 늘 참이에요.
 
-앱 상태 관리(Zustand 등 원하는 것을 쓰세요), 쓰기 헬퍼, 선택적 컴포넌트를 넘어서는 엔진/뷰포트 생명주기 관리, 렌더링 성능(그건 Engine의 일입니다).
+---
+
+> 여기부터는 원리 이야기예요. 쓰는 데 꼭 필요하진 않아요. 왜 이렇게 만들었는지 궁금하다면 계속 읽어 보세요.
+
+## 직접 짜면 왜 틀릴까요?
+
+Cornerstone3D가 잘못 만들어진 건 아니에요. 스토어가 아니라 **엔진**이라서 그래요. 엔진은 상태를 직접 고치고, 바뀌면 이벤트를 내요. 반면 React는 `Object.is`로 비교할 수 있는, 바뀌지 않는 값을 원해요.
+
+### 복사하면 사본이 낡아요
+
+맨 앞 비교표의 문제는 모두 한 곳에서 와요. 엔진 값을 React state로 **복사**했기 때문이에요.
+
+- 위젯이 뷰포트보다 먼저 마운트되면 그때는 뷰포트가 없어요. `useEffect`는 다시 찾지 않아요.
+- 검사를 닫아도 사본은 마지막 값을 붙잡고 있어요.
+- 위젯마다 사본이 따로 있어서 한 화면에 서로 다른 값이 찍혀요. React 18 동시성 렌더링에서는 이걸 tearing(화면 찢김)이라고 불러요.
+- 렌더와 구독 사이의 틈을 메우는 `update()` 한 줄을 빼먹으면 첫 화면이 비어요.
+
+<details>
+<summary>직접 짠 코드 보기 (29줄, 그중 24줄이 배선)</summary>
+
+```tsx
+function SliceIndicator() {
+  const [state, setState] = useState<{ slice: number; total: number }>();
+
+  useEffect(() => {
+    const enabled = getEnabledElementByViewportId('ct-axial');
+    if (!enabled) return; // 뷰포트가 아직 없으면? 나중에 생겨도 영영 구독하지 않아요
+    const viewport = enabled.viewport as Types.IStackViewport;
+    const { element } = viewport;
+
+    const update = () =>
+      setState({
+        slice: viewport.getSliceIndex(),
+        total: viewport.getNumberOfSlices(),
+      });
+    update(); // 첫 렌더와 구독 사이의 틈을 메워요. 빼먹기 쉬운 줄이에요
+
+    element.addEventListener(Enums.Events.CAMERA_MODIFIED, update);
+    element.addEventListener(Enums.Events.VOI_MODIFIED, update);
+    element.addEventListener(Enums.Events.STACK_NEW_IMAGE, update);
+    return () => {
+      element.removeEventListener(Enums.Events.CAMERA_MODIFIED, update);
+      element.removeEventListener(Enums.Events.VOI_MODIFIED, update);
+      element.removeEventListener(Enums.Events.STACK_NEW_IMAGE, update);
+    };
+  }, []);
+
+  if (!state) return null;
+  return <span>slice {state.slice + 1} / {state.total}</span>;
+}
+```
+
+</details>
+
+### 구독해서 읽으면 무한 렌더에 빠져요
+
+React 18에는 복사하지 않고 구독해서 읽는 공식 훅 `useSyncExternalStore`가 있어요. 그런데 Cornerstone3D getter는 부를 때마다 새 객체를 줘요. `getCamera()`를 두 번 부르면 서로 다른 객체가 나와요.
+
+React는 매번 "바뀌었다"고 보고 다시 렌더해요. 다시 렌더하면 또 새 객체가 나와서 끝나지 않아요.
+
+누구에게나 어려운 문제예요. OHIF도 뷰포트 훅에서 React Compiler를 끄면서 "메모이제이션이 참조 순수성을 가정해서, 컴파일하면 업데이트가 조용히 사라진다"고 적어 뒀어요([hooks.ts @ 9753879](https://github.com/OHIF/Viewers/blob/9753879/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/hooks.ts#L1-L5)).
+
+결국 **값이 정말 바뀌었을 때만 새 객체를 만드는 중간 층**이 필요해요. 그럼 이 라이브러리는 그 층을 어떻게 만들었을까요? ↓
+
+## 훅은 어떻게 동작하나요?
+
+### 세 단어
+
+- **Engine**: 앱이 띄운 Cornerstone3D 전체예요. 렌더링 엔진, 뷰포트, 캐시, tools 패키지의 ToolGroup과 어노테이션까지 포함해요.
+- **Snapshot**: 훅이 돌려주는 얼린(frozen) 사본이에요. 엔진 상태가 정말 바뀌었을 때만 새것으로 바뀌어요.
+- **Binding**: 키 하나에 하나만 있는 구독이에요. 엔진 이벤트를 듣고 Snapshot을 최신으로 유지해요.
+
+### 세 가지 원칙
+
+앞에서 본 "쓰기는 Cornerstone3D로", "Provider 없음", "`undefined`는 정상"은 모두 이 원칙에서 나와요.
+
+1. **엔진이 유일한 진실이에요.** 상태를 두 군데 두지 않으니 두 값이 어긋날 일이 없어요. 코드가 바꿨든 마우스 드래그가 바꿨든 읽는 길은 하나예요([ADR 0001](./docs/adr/0001-engine-is-the-single-source-of-truth.md)).
+2. **엔진을 소유하지 않아요.** 뷰포트는 Cornerstone3D 전역 레지스트리에서 `viewportId`로 찾아요([ADR 0002](./docs/adr/0002-no-engine-ownership-resolve-viewports-via-cs3d-registry.md)).
+3. **'없음'도 정상 상태예요.** 던지지도, 기다리지도 않아요. 뷰포트가 생기면 값이 채워지고, 사라지면 비워져요.
+
+### Binding 지도
+
+엔진의 어떤 이벤트를 어떤 Binding이 듣고, 어떤 훅이 그 Binding을 읽는지 한 장에 담았어요(0.6.0 기준).
+
+```mermaid
+flowchart LR
+  subgraph ENG["Cornerstone3D (Engine)"]
+    E1["viewport.element<br/>CAMERA_MODIFIED · VOI_MODIFIED<br/>PRE_STACK_NEW_IMAGE · STACK_NEW_IMAGE<br/>VOLUME_VIEWPORT_NEW_VOLUME<br/>+ 켜짐·꺼짐"]
+    E3["eventTarget · 캐시<br/>IMAGE_CACHE_IMAGE_ADDED<br/>IMAGE_CACHE_IMAGE_REMOVED<br/>IMAGE_LOAD_FAILED"]
+    E4["eventTarget · tools<br/>TOOL_MODE_CHANGED · TOOL_ACTIVATED<br/>TOOLGROUP_VIEWPORT_ADDED · _REMOVED<br/>+ 켜짐·꺼짐"]
+    E5["eventTarget · 어노테이션<br/>ANNOTATION_ADDED · _MODIFIED<br/>_COMPLETED · _REMOVED<br/>잠금 · 표시 · 선택 변경<br/>+ 새 스택·볼륨, 켜짐·꺼짐"]
+  end
+
+  subgraph LIB["react-cornerstone3d"]
+    B1["뷰포트 Binding<br/>viewportId마다 하나"]
+    B2["이미지 Binding<br/>imageId마다 하나<br/>디스패처 하나를 거쳐요"]
+    B3["캐시 Binding<br/>키 없음 · 모듈에 하나"]
+    B4["활성 툴 Binding<br/>viewportId마다 하나"]
+    B5["어노테이션 Binding<br/>(viewportId, toolName)<br/>조합마다 하나"]
+  end
+
+  subgraph RE["React 훅"]
+    H1["useViewportState"]
+    H2["useImageLoadState<br/>useImageLoadStates"]
+    H3["useCacheState"]
+    H4["useActiveTool<br/>/tools"]
+    H5["useAnnotations<br/>refreshAnnotations()<br/>/tools"]
+  end
+
+  E1 --> B1 --> H1
+  E3 --> B2 -->|1개 · N개| H2
+  E3 --> B3 --> H3
+  E4 --> B4 --> H4
+  E5 --> B5 --> H5
+```
+
+- **이벤트는 "다시 읽어"라는 신호일 뿐이에요.** 값은 늘 getter로 엔진에서 다시 읽어요.
+- **키 하나에 Binding 하나예요.** 같은 뷰포트를 읽는 위젯이 열 개여도 구독은 하나예요. 읽는 위젯이 없으면 Binding도 사라져요.
+- **라이브러리는 Binding끼리 합치지 않아요.** 뷰포트의 `imageIds`와 로드 상태를 합치는 건 앱이 해요. [로드 상태 트랙](#슬라이스별-로드-상태-트랙) 예시가 그 모습이에요.
+
+*켜짐·꺼짐*은 뷰포트가 켜지고 꺼질 때 오는 `ELEMENT_ENABLED` · `ELEMENT_DISABLED`예요. 이미지 Binding은 이미지가 1,000장이어도 리스너 3개만 쓰도록 디스패처를 거쳐요([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)). tools 훅은 별도 진입점에 있어서, core만 쓰는 앱은 tools 패키지를 불러오지 않아요([ADR 0010](./docs/adr/0010-tools-state-is-a-separate-entry.md)).
+
+### 이벤트 하나가 화면에 닿기까지
+
+모든 Binding은 `requestAnimationFrame`(다음 화면을 그리기 직전에 한 번 불리는 콜백) 스케줄러 하나를 함께 써요.
+
+```mermaid
+sequenceDiagram
+  participant E as Cornerstone3D
+  participant B as Binding
+  participant S as rAF 스케줄러
+  participant R as React
+
+  E->>B: CAMERA_MODIFIED (드래그 중엔 초당 수십 번)
+  B->>S: 다음 프레임에 다시 읽어 줘 (여러 번 와도 한 번)
+  Note over S: 다음 프레임
+  S->>B: 이번 프레임에 표시된 Binding을 한꺼번에 다시 만들어요
+  B->>E: getter로 지금 값을 읽어요
+  alt 값이 그대로예요
+    B-->>B: 이전 Snapshot을 그대로 두고 아무에게도 알리지 않아요
+  else 값이 바뀌었어요
+    B->>R: 새 Snapshot (안 바뀐 부분은 이전 참조 그대로)
+    R->>R: 고른 값이 Object.is로 달라진 컴포넌트만 렌더해요
+  end
+```
+
+같은 프레임의 Binding을 한 번에 다시 만들어서, 훅 둘이 서로 다른 프레임을 보는 일이 없어요. 그래서 이 동작은 끌 수 없게 했어요([ADR 0006](./docs/adr/0006-the-frame-is-the-unit-of-consistency.md)). 다시 만들 때 안 바뀐 부분은 이전 참조를 그대로 둬요. 줌을 해도 `s => s.voiRange`는 같은 객체를 받아요.
+
+그런데 엔진의 값이라면 무엇이든 이렇게 읽을 수 있을까요? ↓
+
+## 무엇이 필드가 되나요?
+
+엔진에 **값을 읽는 getter**와 **값이 바뀌었다고 알려 주는 이벤트**가 둘 다 있어야 Snapshot 필드가 돼요([ADR 0007](./docs/adr/0007-a-field-needs-a-getter-and-an-event.md)).
+
+- **getter만 있으면** 값이 바뀌어도 아무도 몰라요. Snapshot이 조용히 낡아요.
+- **이벤트만 있으면** 라이브러리가 엔진에 없는 상태를 따로 기억해야 해요. 엔진과 어긋날 수 있어요.
+
+|  | **getter 있음** | **getter 없음** |
+|---|---|---|
+| **이벤트 있음** | ✅ **필드가 돼요**<br/>뷰포트: `kind` `camera` `voiRange` `sliceIndex` `numberOfSlices` `currentImageId` `imageIds`<br/>이미지: `'loaded'` `'absent'`<br/>캐시: `imageBytes`<br/>툴: 활성 툴 이름<br/>어노테이션: `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | **앱이 이벤트를 직접 들어요**<br/>`IMAGE_LOAD_ERROR`<br/>볼륨 로딩 진행률(`IMAGE_VOLUME_MODIFIED`)<br/><br/>↗ **예외**: 이미지 로드 실패는 `'failed'`로 필드가 됐어요 |
+| **이벤트 없음** | **앱이 getter를 직접 불러요**<br/>로딩 중 · 이미지 품질 · 캐시 최대치와 여유 공간 · 로드 취소 · `getAllVolumeIds` · 어노테이션의 `highlighted` `invalidated` | **둘 다 없어요**<br/>이미지 · 볼륨 개수 |
+
+**로드 실패는 왜 예외인가요?** 로드에 실패하면 캐시가 항목을 지워요. 그래서 요청한 적 없는 이미지와 구분할 getter가 없어요. 그런데 실패한 뒤 엔진이 그 이미지에 대해 할 수 있는 말은 "재시도 성공"과 "또 실패"뿐이고, 둘 다 Binding이 들어요. 그래서 기억해 둬도 엔진과 어긋나지 않아요. 단, 훅이 마운트되기 전에 난 실패는 아무도 듣지 못했으니 `'absent'`로 읽혀요([ADR 0009](./docs/adr/0009-a-heard-failure-is-a-field.md)).
+
+**'로딩 중'은 왜 없나요?** 로드를 요청하면 캐시 항목이 조용히 생겨요. 요청이 시작됐다고 알려 주는 이벤트가 없어서, 기억해 두면 틀린 채로 남을 수 있어요.
+
+<details>
+<summary>필드별 getter와 이벤트 보기</summary>
+
+| 훅 | 필드 | getter | 이벤트 |
+|---|---|---|---|
+| `useViewportState(viewportId)` | `kind` `camera` `voiRange` `sliceIndex` `numberOfSlices` `currentImageId` `imageIds` | `getCamera()` · `getProperties().voiRange` · `getSliceIndex()` · `getNumberOfSlices()` · `getCurrentImageId()` · `getImageIds()`(Stack만). `kind`는 타입 태그가 아니라 뷰포트가 할 수 있는 일로 정해요([ADR 0008](./docs/adr/0008-kind-is-decided-by-capability-not-type-tag.md)) | `CAMERA_MODIFIED` · `VOI_MODIFIED` · `PRE_STACK_NEW_IMAGE` · `STACK_NEW_IMAGE` · `VOLUME_VIEWPORT_NEW_VOLUME`, 켜짐·꺼짐 |
+| `useImageLoadState(imageId)`<br/>`useImageLoadStates(imageIds)` | `'loaded'` · `'failed'` · `'absent'` | `cache.isLoaded(imageId)`. `'failed'`는 getter 없이 들은 실패예요 | `IMAGE_CACHE_IMAGE_ADDED` · `IMAGE_CACHE_IMAGE_REMOVED` · `IMAGE_LOAD_FAILED` |
+| `useCacheState()` | `imageBytes` | `cache.getCacheSize()`(이미지만 세요. 볼륨은 들어 있지 않아요) | `IMAGE_CACHE_IMAGE_ADDED` · `IMAGE_CACHE_IMAGE_REMOVED` |
+| `useActiveTool(viewportId)` | 활성 툴 이름 | `ToolGroupManager.getToolGroupForViewport(id)?.getActivePrimaryMouseButtonTool()` | `TOOL_MODE_CHANGED` · `TOOL_ACTIVATED` · `TOOLGROUP_VIEWPORT_ADDED` · `TOOLGROUP_VIEWPORT_REMOVED`, 켜짐·꺼짐 |
+| `useAnnotations(viewportId, toolName?)` | `annotationUID` `toolName` `referencedImageId` `isLocked` `isVisible` `isSelected` `data` | `getAllAnnotations()`를 뷰포트의 기준 좌표계(Frame of Reference)로 좁혀요. 잠금·표시·선택은 각 모듈에서 읽어요 | `ANNOTATION_ADDED` · `_MODIFIED` · `_COMPLETED` · `_REMOVED` · `_LOCK_CHANGE` · `_VISIBILITY_CHANGE` · `_SELECTION_CHANGE`, 뷰포트의 `PRE_STACK_NEW_IMAGE` · `VOLUME_VIEWPORT_NEW_VOLUME` · `CAMERA_MODIFIED` · `VIEWPORT_NEW_IMAGE_SET`, 켜짐·꺼짐 |
+
+</details>
+
+## 알려진 한계
+
+getter와 이벤트가 다 있어도, 이벤트 없이 값을 바꾸는 길이 몇 개 있어요. 이때 훅은 다음 이벤트가 올 때까지 이전 값을 보여 줘요.
+
+- **Generic Viewport의 W/L**: `setProperties({ voiRange })`는 이벤트를 내지 않아요. Cornerstone3D의 `WindowLevelTool`도 이 길로 써요. 코드에서 직접 쓸 때는 `setDisplaySetPresentation({ voiRange })`를 쓰세요([cornerstone3D #2977](https://github.com/cornerstonejs/cornerstone3D/issues/2977)).
+- **어노테이션 매니저 메서드**: `restoreAnnotations`, 매니저의 `addAnnotation` · `removeAnnotation`은 이벤트를 내지 않아요. 쓴 뒤에 `refreshAnnotations()`를 한 번 불러 주세요.
+- **ToolGroup 삭제**: `destroyToolGroup`은 이벤트를 내지 않아요. 먼저 `toolGroup.removeViewports(...)`를 불러 주세요.
+- **점진적 로딩**: `setPartialImage`가 캐시 크기를 조용히 줄여요. `imageBytes`가 다음 캐시 이벤트까지 조금 크게 보일 수 있어요.
+- **숨긴 탭**: 브라우저가 `requestAnimationFrame`을 멈춰서 갱신도 멈춰요. 탭으로 돌아오면 한 프레임 만에 따라잡아요.
+
+전체 목록은 [`docs/api.md`의 Limitations](./docs/api.md#limitations)에 있어요(영문).
+
+## 지금 어디까지 왔나요
+
+v0.6이에요. 이 라이브러리는 상태 동기화 한 가지만 해요.
+
+- **지금 되는 것**: 뷰포트 상태(Stack · Volume · Generic Viewport), 이미지 로드 상태, 캐시 상태, 활성 툴, 어노테이션, `<CornerstoneViewport />`, 서버 렌더링
+- **다음에 할 것**: 세그멘테이션 상태(같은 규칙으로 `/tools`에), Volume의 `volumeIds`
+- **1.0 조건**: 세그멘테이션 상태 추가, 깨지는 변경 없는 마이너 릴리스 한 번, 작성자 외 두 번째 프로덕션 뷰어
+- **하지 않는 것**: 앱 상태 관리(Zustand 등 원하는 걸 쓰세요), 쓰기 헬퍼, 렌더링 성능(엔진의 몫이에요)
+
+### 버전과 호환성
+
+- 0.x 동안에는 깨지는 변경이 마이너 릴리스(0.x → 0.y)에만 들어가요. `~0.6.0`처럼 틸드 범위로 고정하는 걸 추천해요.
+- CI에서 core 5.1.1과 최신 5.x로, 실제 엔진을 띄운 브라우저 테스트를 돌려요.
+- `@cornerstonejs/tools`는 core와 같은 버전이어야 해요. tools 패키지가 core 버전을 정확히 고정하기 때문이에요.
+- Node ESM이나 의존성을 번들하지 않는 Vitest·서버에서는 core와 tools 5.2.0 이상이 필요해요.
+- 서버 렌더링에서는 모든 훅이 '없음' 값(`undefined`, `'absent'`, `{ imageBytes: 0 }`)으로 렌더하고, 하이드레이션 뒤 클라이언트 값으로 바뀌어요.
+
+## 더 알아보기
+
+- [라이브 데모](https://entrolec.github.io/react-cornerstone3d/): 진짜 CT 스택에서 직접 짠 슬라이더와 훅 슬라이더를 나란히 돌려 봐요.
+- [전체 API 레퍼런스 `docs/api.md`](./docs/api.md) (영문): 훅별 반환값, 요구 사항, 한계 전체 목록이 있어요.
+- [설계 결정 기록(ADR)](./docs/adr/): 각 결정의 이유와 버린 대안이 있어요.
+- [용어집 `CONTEXT.md`](./CONTEXT.md)
+- [변경 기록 `CHANGELOG.md`](./CHANGELOG.md)
 
 ## 개발
 
 ```bash
-npx playwright install chromium   # 최초 1회 — 브라우저 테스트는 실제 Cornerstone3D로 돕니다
-npm test                          # unit(jsdom + 가짜 CS3D 레지스트리)과 browser(headless Chromium) 프로젝트
+npx playwright install chromium   # 처음 한 번. 브라우저 테스트가 실제 Cornerstone3D로 돌아요
+npm test                          # 단위 테스트(jsdom + 가짜 CS3D 레지스트리)와 브라우저 테스트(헤드리스 Chromium)
 npm run build                     # tsc → dist/
 ```
 
-유닛 테스트는 공개 훅 API만 관찰합니다 — 반환값, 참조 안정성, 리렌더 횟수. 브라우저 테스트는 실제 Engine과 실제 캐시를 구동해 가짜가 세운 가정을 검증합니다. 도메인 용어(Engine, Viewport State, Snapshot, Command, Image Load State, Cache State, Tool State, Annotation State, Binding)는 [`CONTEXT.md`](./CONTEXT.md)에 있습니다.
+단위 테스트는 공개된 훅 API만 봐요. 반환값, 참조 안정성, 리렌더 횟수를 확인해요. 브라우저 테스트는 실제 엔진과 캐시를 띄워서, 가짜 레지스트리가 하는 가정이 맞는지 확인해요.

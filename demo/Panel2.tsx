@@ -13,7 +13,7 @@ const STEPS = 4;
  * three of them wrong on purpose — and the reader is the one who does it, so
  * the cause is theirs rather than something the page staged off screen.
  *
- * Tearing is the fourth item in the README's bug layer and it is not here as a
+ * Tearing is in the README's "A copy goes stale" list and it is not here as a
  * demonstration: reproducing it needs concurrent rendering the demo never
  * enters. It gets a footnote and a link to ADR 0005, which is where the
  * library's reason for picking useSyncExternalStore actually lives.
